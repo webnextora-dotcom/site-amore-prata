@@ -78,4 +78,8 @@ summary{cursor:pointer}
 .finance-income{color:#17633b}
 .sold-items{list-style:none;padding:0}
 .sold-items li{display:flex;align-items:center;gap:.75rem;margin-block:.5rem}
-.sold-items img{flex:none;width:64px;height:64px;object-fit:contain;border-radius:8px;background:#f7f5f3}
+.sold-photo-button{flex:none;padding:0;border:0;border-radius:8px;background:#f7f5f3;cursor:zoom-in}
+.sold-photo-button img{display:block;width:64px;height:64px;object-fit:contain;border-radius:inherit}
+.sold-photo-dialog{box-sizing:border-box;border-radius:12px}
+.sold-photo-dialog h2{margin:0;overflow-wrap:anywhere}
+.sold-photo-dialog img{display:block;width:100%;max-height:65dvh;object-fit:contain;margin-top:1rem}

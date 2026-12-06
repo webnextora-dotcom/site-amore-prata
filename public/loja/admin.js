@@ -1,6 +1,6 @@
 import {clearPaymentSetup,openPaymentSetup} from './admin-payments.js';
-import {clearFinance,openFinance} from './admin-finance.js?v=fotos-vendas';
-import {api,button,byId,categories,element,money,soldItems} from './shared.js?v=fotos-vendas';
+import {clearFinance,openFinance} from './admin-finance.js?v=ampliar-fotos';
+import {api,button,byId,categories,element,money,soldItems} from './shared.js?v=ampliar-fotos';
 
 let openPaymentsOnLogin = new URLSearchParams(location.search).get('aba') === 'pagamentos';
 

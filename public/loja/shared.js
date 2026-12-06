@@ -13,6 +13,23 @@ export function button(text, handler, className = 'outline') {
   node.addEventListener('click', handler);
   return node;
 }
+function showSoldPhoto(photo,description) {
+  const dialog = element('dialog',undefined,'sold-photo-dialog');
+  dialog.setAttribute('aria-label','Foto de '+description);
+  const heading = element('div',undefined,'dialog-heading');
+  const close = button('Fechar',() => dialog.close());
+  close.autofocus = true;
+  heading.append(element('h2',description),close);
+  const image = element('img');
+  image.alt = description;
+  image.addEventListener('error',() => image.replaceWith(element('p','Não foi possível carregar a foto.')),{once:true});
+  image.src = photo;
+  dialog.append(heading,image);
+  dialog.addEventListener('close',() => dialog.remove(),{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 export function soldItems(items,products = []) {
   const list = element('ul',undefined,'sold-items');
   for (const item of items) {
@@ -22,13 +39,16 @@ export function soldItems(items,products = []) {
     );
     const photo = item.image_url || (matches.length === 1 ? matches[0].image_url : null);
     if (photo) {
+      const preview = button('',() => showSoldPhoto(photo,item.description),'sold-photo-button');
+      preview.setAttribute('aria-label','Ampliar foto de '+item.description);
       const image = element('img');
       image.alt = '';
       image.width = image.height = 64;
       image.loading = 'lazy';
-      image.addEventListener('error',() => image.remove(),{once:true});
+      image.addEventListener('error',() => preview.remove(),{once:true});
       image.src = photo;
-      row.append(image);
+      preview.append(image);
+      row.append(preview);
     }
     row.append(element('span',item.quantity+' × '+item.description+' · '+money(item.quantity*item.price)));
     list.append(row);
