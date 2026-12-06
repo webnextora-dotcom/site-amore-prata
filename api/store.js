@@ -1,15 +1,18 @@
-import { correiosRates } from '../lib/correios.js';
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
+import { correiosRates } from '../lib/correios.js';
 
 const categories = ['Anéis','Brincos','Colares','Pulseiras','Conjuntos'];
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const env = process.env;
-const supabaseSecret = () => env.SUPABASE_SECRET_KEY?.trim();
-const supabasePublic = () => env.SUPABASE_PUBLISHABLE_KEY?.trim();
-const configured = () => Boolean(env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY && env.SUPABASE_SECRET_KEY);
+const testCheckout = env.VERCEL_ENV === 'preview' && env.PREVIEW_CHECKOUT_MODE === 'test';
+const supabaseUrl = testCheckout ? env.PREVIEW_CHECKOUT_SUPABASE_URL : env.SUPABASE_URL;
+const supabaseSecret = () => (testCheckout ? env.PREVIEW_CHECKOUT_SUPABASE_SECRET_KEY : env.SUPABASE_SECRET_KEY)?.trim();
+const supabasePublic = () => (testCheckout ? env.PREVIEW_CHECKOUT_SUPABASE_PUBLISHABLE_KEY : env.SUPABASE_PUBLISHABLE_KEY)?.trim();
+const configured = () => Boolean(supabaseUrl && supabasePublic() && supabaseSecret());
 const infinitePayHandle = () => env.INFINITEPAY_HANDLE?.trim().replace(/^\$/, '');
 const infinitePayKey = () => env.INFINITEPAY_API_KEY?.trim();
 const checkoutReady = async () => {
+  if (testCheckout) return configured();
   if (!configured() || !env.SITE_URL) return false;
   const {handle,apiKey} = await paymentProfile();
   return Boolean(handle && apiKey);
@@ -53,14 +56,14 @@ function db(path, { method = 'GET', data, file, type, prefer = 'return=represent
   if (!supabaseSecret()?.startsWith('sb_secret_') || !/^[\x21-\x7E]+$/.test(supabaseSecret())) {
     fail(503, 'A chave secreta do Supabase precisa ser configurada.');
   }
-  return upstream(env.SUPABASE_URL + path, {
+  return upstream(supabaseUrl + path, {
     method,
     headers: { apikey: supabaseSecret(), 'Content-Type': type || 'application/json', Prefer: prefer },
     body: file || (data === undefined ? undefined : JSON.stringify(data))
   }, 'O Supabase está indisponível ou precisa ser configurado.');
 }
 
-async function listProducts({publishedOnly = false} = {}) {
+async function listProducts({publishedOnly = false, photosOnly = false} = {}) {
   const pageSize = 250;
   const products = [];
   const query = new URLSearchParams({
@@ -72,12 +75,28 @@ async function listProducts({publishedOnly = false} = {}) {
     query.set('active','eq.true');
     query.set('select','id,name,category,description,image_url,price');
   }
+  if (photosOnly) query.set('select','id,name,image_url');
   while (true) {
     query.set('offset',String(products.length));
     const page = await db('/rest/v1/products?'+query);
     if (!page.length) return products;
     products.push(...page);
   }
+}
+
+function withOrderPhotos(orders,products) {
+  const byId = new Map(products.map(product => [product.id,product]));
+  const byName = new Map();
+  for (const product of products) {
+    byName.set(product.name,byName.has(product.name) ? null : product);
+  }
+  return orders.map(order => ({
+    ...order,
+    items:order.items.map(item => {
+      const product = item.product_id ? byId.get(item.product_id) : byName.get(item.description);
+      return {...item,image_url:item.image_url || product?.image_url || null};
+    })
+  }));
 }
 
 const setupKey = () => /^[a-f0-9]{64}$/i.test(env.INFINITEPAY_SETUP_KEY ?? '')
@@ -166,11 +185,11 @@ async function checkoutItems(body) {
   if (!Array.isArray(body.items) || !body.items.length || body.items.length > 30) fail(400,'Confira sua sacola.');
   const ids = [...new Set(body.items.map(item => item?.id))];
   if (ids.length !== body.items.length || ids.some(id => !uuid.test(id))) fail(400,'Confira sua sacola.');
-  const rows = await db('/rest/v1/products?active=eq.true&deleted_at=is.null&select=id,name,price&id=in.(' + ids.join(',') + ')');
+  const rows = await db('/rest/v1/products?active=eq.true&deleted_at=is.null&select=id,name,price,image_url&id=in.(' + ids.join(',') + ')');
   const items = body.items.map(({id,quantity}) => {
     const product = rows.find(row => row.id === id);
     if (!product || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) fail(400,'Confira a disponibilidade e as quantidades da sacola.');
-    return {description:product.name,price:product.price,quantity};
+    return {description:product.name,price:product.price,quantity,product_id:product.id,image_url:product.image_url};
   });
   return items;
 }
@@ -292,9 +311,10 @@ async function startPayment(id) {
   const origin = new URL(env.SITE_URL).origin;
   const profile = await paymentProfile(order.infinitepay_profile_id ?? (order.checkout_url ? null : undefined));
   if (!profile.handle || !profile.apiKey) fail(503,'A conta de recebimento do pedido está indisponível.');
+  const paymentItems = order.items.map(({description,price,quantity}) => ({description,price,quantity}));
   const result = await pay('links',{
     order_nsu:id,redirect_url:origin+'/pedido',webhook_url:origin+'/api/webhook',
-    items:order.shipping ? [...order.items,{description:'Frete Correios',price:order.shipping,quantity:1}] : order.items,
+    items:order.shipping ? [...paymentItems,{description:'Frete Correios',price:order.shipping,quantity:1}] : paymentItems,
     options:{single_payment:true,valid_until:expires,payment_methods_enabled:['credit_card','pix'],...(pickup && {require_delivery_address:false})}
   },profile);
   const url = paymentLink(result.url);
@@ -332,6 +352,9 @@ async function confirm(body, {retry = false} = {}) {
 }
 
 async function route(req,res,action,body) {
+  if (testCheckout && !['catalog','delivery-options','checkout','order-status'].includes(action)) {
+    fail(403,'Operação indisponível no checkout de teste.');
+  }
   if (action === 'catalog' && req.method === 'GET') {
     return {products:configured() ? await listProducts({publishedOnly:true}) : demo, demo:!configured(), checkout:await checkoutReady(), autoShipping:Boolean(shippingSettings())};
   }
@@ -352,9 +375,10 @@ async function route(req,res,action,body) {
         city:clean(customer.city,100),
         state:clean(customer.state,2)
       },
-      orderNumber:order.order_number,
       waiting:order.shipping_requested && !order.shipping_method,
-      canPay:(pickupStores.has(order.customer?.pickupStore) || (order.shipping_requested && Boolean(order.shipping_method))) && order.payment_status === 'pending',
+      testCheckout,
+      orderNumber:order.order_number,
+      canPay:!testCheckout && (pickupStores.has(order.customer?.pickupStore) || (order.shipping_requested && Boolean(order.shipping_method))) && order.payment_status === 'pending',
       pickupStore:pickupStores.has(order.customer?.pickupStore) ? order.customer.pickupStore : null,
       method:order.shipping_method,days:order.shipping_days,shipping:order.shipping,
       total:order.total,paid:order.payment_status === 'paid',
@@ -426,9 +450,16 @@ async function route(req,res,action,body) {
         !Number.isInteger(offset) || offset < 0 || offset > 2147483647) {
       fail(400,'Confira as datas e o agrupamento do relatório.');
     }
-    return db('/rest/v1/rpc/store_finance',{method:'POST',data:{
+    const report = await db('/rest/v1/rpc/store_finance',{method:'POST',data:{
       start_date:start, end_date:end, grouping, page_offset:offset
     }});
+    if (!report.orders.length) return report;
+    const ids = report.orders.map(order => order.id).join(',');
+    const rows = await db('/rest/v1/orders?select=id,items&id=in.('+ids+')');
+    const itemsByOrder = new Map(rows.map(order => [order.id,order.items]));
+    for (const order of report.orders) order.items = itemsByOrder.get(order.id) ?? [];
+    const needsCatalog = report.orders.some(order => order.items.some(item => !item.image_url));
+    return {...report,orders:withOrderPhotos(report.orders,needsCatalog ? await listProducts({photosOnly:true}) : [])};
   }
   if (action === 'danfe' && ['GET','POST'].includes(req.method)) {
     const id = req.method === 'GET' ? req.query.id : body.id;

@@ -1,4 +1,4 @@
-import {api,button,byId,element,money} from './shared.js';
+import {api,button,byId,element,money,soldItems} from './shared.js?v=fotos-vendas';
 
 const form = byId('financeFilters');
 const results = byId('financeResults');
@@ -101,7 +101,9 @@ function render(data,offset) {
     heading.append(element('strong',order.customer || 'Pedido '+order.id),revenueAmount(order.total));
     const date = new Date(order.sale_at).toLocaleString('pt-BR',{timeZone});
     card.append(heading,element('p',(order.legacy_date?'Data do pedido: ':'Pagamento confirmado em ')+date),
-      element('p','Pedido '+order.id),fiscalControls(order));
+      element('p','Pedido '+order.id));
+    if (order.items?.length) card.append(soldItems(order.items));
+    card.append(fiscalControls(order));
     results.append(card);
   }
 

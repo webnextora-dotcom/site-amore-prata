@@ -63,7 +63,7 @@ async function loadOrder() {
   } else if (order.waiting) {
     status.textContent = 'Cotação solicitada. Guarde este link e volte para consultar o valor do frete.';
   } else {
-    status.textContent = order.canPay ? (order.pickupStore ? 'Confira a loja escolhida e pague para confirmar a retirada.' : 'Frete cotado. Confira o total e pague para confirmar seu pedido.') : 'Pagamento aguardando confirmação.';
+    status.textContent = order.testCheckout ? 'Pedido de teste registrado. Nenhuma cobrança foi gerada.' : order.canPay ? (order.pickupStore ? 'Confira a loja escolhida e pague para confirmar a retirada.' : 'Frete cotado. Confira o total e pague para confirmar seu pedido.') : 'Pagamento aguardando confirmação.';
   }
   if (order.customer?.firstName) details.append(element('p','Cliente: '+order.customer.firstName));
   if (order.items?.length) {
@@ -86,8 +86,8 @@ async function loadOrder() {
   }
   if (!order.waiting) details.append(element('p','Total '+money(order.total)));
   if (order.tracking) {
-    const tracking = element('a','Rastrear na SuperFrete');
-    tracking.href = 'https://rastreio.superfrete.com/#/tracking/'+encodeURIComponent(order.tracking);
+    const tracking = element('a','Rastrear nos Correios');
+    tracking.href = 'https://rastreamento.correios.com.br/app/index.php';
     tracking.target = '_blank';
     tracking.rel = 'noopener noreferrer';
     const code = element('p','Código de rastreamento: '+order.tracking);

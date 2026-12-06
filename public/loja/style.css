@@ -76,3 +76,6 @@ summary{cursor:pointer}
 #orders[aria-busy=true]{opacity:.65}
 @media(max-width:540px){.filters{align-items:flex-start}.filters fieldset{width:100%}}
 .finance-income{color:#17633b}
+.sold-items{list-style:none;padding:0}
+.sold-items li{display:flex;align-items:center;gap:.75rem;margin-block:.5rem}
+.sold-items img{flex:none;width:64px;height:64px;object-fit:contain;border-radius:8px;background:#f7f5f3}

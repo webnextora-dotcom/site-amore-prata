@@ -1,6 +1,6 @@
 import {clearPaymentSetup,openPaymentSetup} from './admin-payments.js';
-import {clearFinance,openFinance} from './admin-finance.js';
-import {api,button,byId,categories,element,money} from './shared.js?v=colecoes';
+import {clearFinance,openFinance} from './admin-finance.js?v=fotos-vendas';
+import {api,button,byId,categories,element,money,soldItems} from './shared.js?v=fotos-vendas';
 
 let openPaymentsOnLogin = new URLSearchParams(location.search).get('aba') === 'pagamentos';
 
@@ -107,7 +107,7 @@ function renderOrders(orders,more) {
   lastOrders = JSON.stringify([orders,more]);
   editingOrder = false;
   view.replaceChildren();
-  if (!orders.length) view.append(element('p',new FormData(orderFilters).keys().next().done ? 'Nenhum pedido nesta página.' : 'Nenhum pedido corresponde aos filtros.'));
+  if (!orders.length) view.append(element('p',[...new FormData(orderFilters).values()].some(Boolean) ? 'Nenhum pedido corresponde aos filtros.' : 'Nenhum pedido nesta página.'));
   for (const order of orders) {
     const card = element('article',undefined,'panel');
     card.dataset.orderId = order.id;
@@ -124,10 +124,8 @@ function renderOrders(orders,more) {
     const details = element('details');
     details.open = expanded.has(order.id);
     details.append(element('summary',pickup?'Itens e retirada':'Itens e endereço'));
-    const list = element('ul');
-    for (const item of order.items) list.append(element('li',item.quantity+' × '+item.description+' · '+money(item.quantity*item.price)));
     const customer = order.customer;
-    details.append(list,element('p',customer.email+' · '+customer.phone));
+    details.append(soldItems(order.items,products),element('p',customer.email+' · '+customer.phone));
     if (pickup) {
       details.append(element('p','Retirada grátis · '+pickup));
     } else {
@@ -140,8 +138,8 @@ function renderOrders(orders,more) {
     if (waitingQuote) card.append(shippingQuoteForm(order));
     if (paid && !pickup) {
       if (order.tracking_code) {
-        const tracking = element('a','Rastrear na SuperFrete · '+order.tracking_code,'outline');
-        tracking.href = 'https://rastreio.superfrete.com/#/tracking/'+encodeURIComponent(order.tracking_code);
+        const tracking = element('a','Rastrear nos Correios · '+order.tracking_code,'outline');
+        tracking.href = 'https://rastreamento.correios.com.br/app/index.php';
         tracking.target = '_blank';
         tracking.rel = 'noopener noreferrer';
         card.append(tracking);
@@ -282,9 +280,9 @@ async function load({background = false} = {}) {
       byId('paymentsTab').click();
     }
     if (!result.paymentSetupAllowed && !byId('paymentsPanel').hidden) byId('ordersTab').click();
+    products = result.products;
     renderOrders(result.orders,result.more);
     if (!byId('financePanel').hidden) openFinance();
-    products = result.products;
     renderProducts();
   } catch(error) {
     if (request !== latestLoad || background) return;
