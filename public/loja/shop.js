@@ -1,4 +1,4 @@
-import {api,button,byId,categories,element,money} from './shared.js?v=colecoes';
+import {api,button,byId,categories,element,money} from './shared.js?v=relogios';
 
 let catalog = [];
 let available = false;

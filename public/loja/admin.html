@@ -1,72 +1,133 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Painel | Amore Prata</title><link rel="stylesheet" href="/loja/style.css?v=ampliar-fotos"><script type="module" src="/loja/admin.js?v=ampliar-fotos"></script></head>
-<body><header class="top"><a class="brand" href="/">Amore <i>Prata</i></a><a href="/">Ver loja</a><button class="outline" id="logout" hidden>Sair</button></header><main class="workspace">
-<h1>Painel da loja</h1><p role="status" id="status"></p>
-<form class="panel login" id="passwordSetup" hidden>
-  <h2>Definir senha</h2>
-  <label>Nova senha<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
-  <label>Confirme a senha<input type="password" name="confirmation" autocomplete="new-password" minlength="8" maxlength="72" required></label>
-  <button class="button">Salvar senha</button>
-</form>
-<form class="panel login" id="login" hidden><h2>Entrar</h2><label>E-mail<input type="email" name="email" autocomplete="username" required></label><label>Senha<input type="password" name="password" autocomplete="current-password" required></label><button class="button">Entrar</button></form>
-<section id="dashboard" hidden><nav class="admin-sections" aria-label="Seções do painel"><button class="outline" id="ordersTab" aria-pressed="true" aria-controls="ordersPanel"><strong>Pedidos</strong><span>Pagamentos e entregas</span></button><button class="outline" id="productsTab" aria-pressed="false" aria-controls="productsPanel"><strong>Produtos</strong><span>Catálogo da loja</span></button><button class="outline" id="financeTab" aria-pressed="false" aria-controls="financePanel"><strong>Financeiro</strong><span>Vendas e DANFE</span></button><button class="outline" id="paymentsTab" aria-pressed="false" aria-controls="paymentsPanel" hidden><strong>Pagamentos</strong><span>Conta de recebimento</span></button></nav>
-<section id="ordersPanel"><h2>Pedidos</h2>
-<form id="orderFilters" class="filters" aria-label="Filtros de pedidos">
-<label>Número do pedido<input name="orderNumber" inputmode="numeric" pattern="[1-9][0-9]{0,14}" maxlength="15" autocomplete="off"></label>
-<fieldset><legend>Pagamento</legend>
-<label><input type="checkbox" name="payment" value="pending"> Aguardando pagamento</label>
-<label><input type="checkbox" name="payment" value="paid"> Pagamento confirmado</label>
-</fieldset>
-<fieldset><legend>Entrega</legend>
-<label><input type="checkbox" name="delivery" value="pending"> Aguardando envio</label>
-<label><input type="checkbox" name="delivery" value="shipped"> Enviado</label>
-<label><input type="checkbox" name="delivery" value="delivered"> Entregue</label>
-</fieldset>
-<button type="reset" class="outline">Limpar filtros</button>
-<button type="submit" class="outline">Buscar</button>
-</form><div id="orders" aria-live="polite"></div><div class="admin-tabs"><button class="outline" id="prev" hidden>Anterior</button><button class="outline" id="next" hidden>Próxima</button></div></section>
-<section id="productsPanel" hidden><div class="toolbar"><h2>Produtos</h2><button class="button" id="addProduct">Novo produto</button></div>
-<form id="productFilters" class="filters" aria-label="Filtros de produtos">
-<fieldset id="productCategories"><legend>Categoria</legend></fieldset>
-<fieldset><legend>Visibilidade</legend>
-<label><input type="checkbox" name="visibility" value="published"> Publicados</label>
-<label><input type="checkbox" name="visibility" value="hidden"> Ocultos</label>
-</fieldset>
-<button type="reset" class="outline">Limpar filtros</button>
-</form><div id="productList" aria-live="polite"></div></section>
-<section id="financePanel" hidden>
-  <h2>Financeiro</h2>
-  <form class="panel" id="financeFilters">
-    <div class="fields">
-      <label>Agrupar por<select name="grouping"><option value="day">Diário</option><option value="week">Semanal</option><option value="month" selected>Mensal</option><option value="year">Anual</option></select></label>
-      <label>Data inicial<input type="date" name="start" required></label>
-      <label>Data final<input type="date" name="end" required></label>
-    </div>
-    <button class="button">Consultar vendas</button>
-  </form>
-  <p id="financeStatus" role="status"></p>
-  <div id="financeResults"></div>
-</section>
-<section id="paymentsPanel" hidden>
-  <h2>Pagamentos</h2>
-  <form class="panel" id="infinitePayForm">
-    <h3>Conta de recebimento InfinitePay</h3>
-    <p>No app InfinitePay, ative o Checkout Integrado e crie uma chave para a loja.</p>
-    <p>Ao salvar, a loja valida a configuração sem efetuar pagamento. Novos links passam a usar a conta cadastrada.</p>
-    <div class="fields">
-      <label>InfiniteTag<input name="handle" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="101" placeholder="$sualoja" required></label>
-      <label>Chave do Checkout Integrado<input type="password" name="apiKey" autocomplete="off" maxlength="256" required></label>
-    </div>
-    <button class="button" disabled>Validar e salvar</button>
-    <p id="infinitePayStatus" role="status"></p>
-  </form>
-</section>
-</section>
-</main><dialog id="editor"><div class="dialog-heading"><h2 id="editorTitle">Produto</h2><form method="dialog"><button class="outline">Fechar</button></form></div><form id="productForm"><div class="fields">
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Painel | Amore Prata</title><link rel="stylesheet" href="/loja/admin.css?v=painel-novo"><script type="module" src="/loja/admin.js?v=painel-novo"></script></head>
+<body>
+<p role="status" id="status" class="status toast"></p>
+
+<main class="auth" id="auth">
+  <div class="auth-box">
+    <a class="sidebar-brand" href="/">Amore <i>Prata</i><small>Painel da loja</small></a>
+    <form class="card" id="passwordSetup" hidden>
+      <h2>Definir senha</h2>
+      <label>Nova senha<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+      <label>Confirme a senha<input type="password" name="confirmation" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+      <button class="btn">Salvar senha</button>
+    </form>
+    <form class="card" id="login" hidden>
+      <h2>Entrar</h2>
+      <label>E-mail<input type="email" name="email" autocomplete="username" required></label>
+      <label>Senha<input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="btn">Entrar</button>
+    </form>
+  </div>
+</main>
+
+<div class="admin" id="dashboard" hidden>
+  <aside class="sidebar">
+    <a class="sidebar-brand" href="/admin">Amore <i>Prata</i><small>Painel da loja</small></a>
+    <nav class="side-nav" aria-label="Seções do painel">
+      <button type="button" id="overviewTab" aria-current="page">Balanço</button>
+      <button type="button" id="ordersTab">Pedidos</button>
+      <button type="button" id="productsTab">Produtos</button>
+      <button type="button" id="financeTab">Histórico de vendas</button>
+      <button type="button" id="paymentsTab" hidden>Pagamentos</button>
+      <div class="side-divider"></div>
+      <a href="/" target="_blank" rel="noopener">Ver loja ↗</a>
+      <button type="button" id="logout">Sair</button>
+    </nav>
+  </aside>
+
+  <div class="content">
+    <section class="page" id="overviewPanel">
+      <div class="page-head"><div><h1>Balanço de vendas</h1><p>Vendas com pagamento confirmado, no horário de Brasília. Cada período é comparado com o mesmo número de dias do período anterior.</p></div></div>
+      <button type="button" class="alert" id="toShip" hidden></button>
+      <p class="hint" id="overviewStatus" role="status"></p>
+      <div class="grid-4" id="summaries"></div>
+      <div class="grid-2">
+        <section class="card"><h2>Vendas por dia · últimos 30 dias</h2><div id="dailyChart"></div></section>
+        <section class="card"><h2 id="monthlyTitle">Vendas por mês</h2><div id="monthlyChart"></div></section>
+      </div>
+      <section class="card" style="margin-top:1rem">
+        <div class="card-head"><h2>Últimos pedidos</h2><button type="button" class="btn-ghost" id="allOrders">Ver todos →</button></div>
+        <div id="recentOrders"></div>
+      </section>
+    </section>
+
+    <section class="page" id="ordersPanel" hidden>
+      <div class="page-head"><div><h1>Pedidos</h1><p>Abra um pedido para ver os itens, cotar o frete, colocar o rastreio e atualizar a entrega.</p></div></div>
+      <form id="orderFilters" class="filters-block" aria-label="Filtros de pedidos">
+        <div class="toolbar">
+          <input class="search" name="orderNumber" inputmode="numeric" pattern="[1-9][0-9]{0,14}" maxlength="15" autocomplete="off" placeholder="Buscar pelo número do pedido" aria-label="Número do pedido">
+          <button type="submit" class="btn-secondary btn-small">Buscar</button>
+          <button type="reset" class="btn-ghost">Limpar filtros</button>
+        </div>
+        <fieldset class="pills"><legend>Pagamento</legend>
+          <label class="pill"><input type="checkbox" name="payment" value="pending"><span>Aguardando pagamento</span></label>
+          <label class="pill"><input type="checkbox" name="payment" value="paid"><span>Pago</span></label>
+        </fieldset>
+        <fieldset class="pills"><legend>Entrega</legend>
+          <label class="pill"><input type="checkbox" name="delivery" value="pending"><span>Aguardando envio</span></label>
+          <label class="pill"><input type="checkbox" name="delivery" value="shipped"><span>Enviado</span></label>
+          <label class="pill"><input type="checkbox" name="delivery" value="delivered"><span>Entregue</span></label>
+        </fieldset>
+      </form>
+      <div class="table-wrap" id="orders" aria-live="polite"></div>
+      <div class="pager"><button type="button" class="btn-secondary btn-small" id="prev" hidden>← Anterior</button><button type="button" class="btn-secondary btn-small" id="next" hidden>Próxima →</button></div>
+    </section>
+
+    <section class="page" id="productsPanel" hidden>
+      <div class="page-head"><div><h1>Produtos</h1><p id="productCount">Produtos ocultos não aparecem na loja.</p></div><button type="button" class="btn" id="addProduct">+ Cadastrar produto</button></div>
+      <form id="productFilters" class="filters-block" aria-label="Filtros de produtos">
+        <div class="toolbar">
+          <input class="search" type="search" name="q" placeholder="Buscar por nome ou código" aria-label="Buscar produto" autocomplete="off">
+          <button type="reset" class="btn-ghost">Limpar filtros</button>
+        </div>
+        <fieldset class="pills" id="productCategories"><legend>Categoria</legend></fieldset>
+        <fieldset class="pills"><legend>Na loja</legend>
+          <label class="pill"><input type="checkbox" name="visibility" value="published"><span>Publicados</span></label>
+          <label class="pill"><input type="checkbox" name="visibility" value="hidden"><span>Ocultos</span></label>
+        </fieldset>
+      </form>
+      <div class="table-wrap" id="productList" aria-live="polite"></div>
+    </section>
+
+    <section class="page" id="financePanel" hidden>
+      <div class="page-head"><div><h1>Histórico de vendas</h1><p>Todas as vendas com pagamento confirmado no período escolhido, com os itens vendidos e o DANFE de cada uma.</p></div></div>
+      <form class="card" id="financeFilters">
+        <div class="fields" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:0">
+          <label>Agrupar por<select name="grouping"><option value="day">Diário</option><option value="week">Semanal</option><option value="month" selected>Mensal</option><option value="year">Anual</option></select></label>
+          <label>Data inicial<input type="date" name="start" required></label>
+          <label>Data final<input type="date" name="end" required></label>
+        </div>
+        <div class="actions" style="margin-top:0"><button class="btn">Consultar vendas</button><button type="button" class="btn-secondary" id="financeAll">Todo o histórico</button></div>
+      </form>
+      <p id="financeStatus" class="hint" role="status"></p>
+      <div id="financeResults" class="stack" style="margin-top:1rem"></div>
+    </section>
+
+    <section class="page" id="paymentsPanel" hidden>
+      <div class="page-head"><div><h1>Pagamentos</h1><p>Conta que recebe os pagamentos feitos na loja.</p></div></div>
+      <form class="card" id="infinitePayForm" style="max-width:640px">
+        <h2>Conta de recebimento InfinitePay</h2>
+        <p class="hint" style="margin-top:.6rem">No app InfinitePay, ative o Checkout Integrado e crie uma chave para a loja. Ao salvar, a loja valida a configuração sem efetuar pagamento. Novos links passam a usar a conta cadastrada.</p>
+        <div class="fields">
+          <label>InfiniteTag<input name="handle" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="101" placeholder="$sualoja" required></label>
+          <label>Chave do Checkout Integrado<input type="password" name="apiKey" autocomplete="off" maxlength="256" required></label>
+        </div>
+        <button class="btn" disabled>Validar e salvar</button>
+        <p id="infinitePayStatus" class="hint" role="status" style="margin-top:.8rem"></p>
+      </form>
+    </section>
+  </div>
+</div>
+
+<dialog id="orderDialog" class="order-dialog" aria-labelledby="orderTitle"><div class="dialog-heading"><h2 id="orderTitle">Pedido</h2><form method="dialog"><button class="btn-secondary btn-small">Fechar</button></form></div><div id="orderDetail"></div></dialog>
+
+<dialog id="editor" aria-labelledby="editorTitle"><div class="dialog-heading"><h2 id="editorTitle">Produto</h2><form method="dialog"><button class="btn-secondary btn-small">Fechar</button></form></div><form id="productForm"><div class="fields">
 <input type="hidden" name="id"><label class="wide">Nome<input name="name" maxlength="120" required></label>
 <label>Código do produto<input name="sku" maxlength="48" placeholder="Ex.: AN-001"></label>
 <label>Quantidade em estoque<input type="number" name="stock_quantity" min="0" max="2147483647" step="1"></label>
 <label>Categoria<select name="category" required></select></label><label>Preço (R$)<input type="number" name="price" min=".01" max="999999.99" step=".01" required></label>
 <label class="wide">Descrição<textarea name="description" maxlength="2000"></textarea></label>
-<label class="wide">Foto (JPG, PNG ou WebP, até 3 MB)<input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
-<label class="wide"><span><input type="checkbox" name="active" style="width:auto"> Exibir na loja</span></label>
-</div><button class="button">Salvar produto</button><p id="editorStatus" role="status"></p></form></dialog></body></html>
+<div class="wide editor-photo"><img id="editorPhoto" alt="" hidden><label style="flex:1">Foto (JPG, PNG ou WebP, até 3 MB)<input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label></div>
+<label class="wide check"><input type="checkbox" name="active"> Exibir na loja</label>
+</div><button class="btn">Salvar produto</button><p id="editorStatus" class="hint" role="status" style="margin-top:.8rem"></p></form></dialog>
+</body></html>

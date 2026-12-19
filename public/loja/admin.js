@@ -1,52 +1,87 @@
 import {clearPaymentSetup,openPaymentSetup} from './admin-payments.js';
-import {clearFinance,openFinance} from './admin-finance.js?v=ampliar-fotos';
-import {api,button,byId,categories,element,money,soldItems} from './shared.js?v=ampliar-fotos';
+import {clearFinance,openFinance} from './admin-finance.js?v=painel-novo';
+import {clearOverview,openOverview} from './admin-overview.js?v=painel-novo';
+import {api,badge,button,byId,categories,element,money,soldItems} from './shared.js?v=painel-novo';
 
 let openPaymentsOnLogin = new URLSearchParams(location.search).get('aba') === 'pagamentos';
 
 const login = byId('login');
 const editor = byId('editor');
+const orderDialog = byId('orderDialog');
 const productForm = byId('productForm');
 const status = byId('status');
 const orderFilters = byId('orderFilters');
 const productFilters = byId('productFilters');
+const sections = ['overview','orders','products','finance','payments'];
 let offset = 0;
 let products = [];
+let openOrderId = null;
 let latestLoad = 0;
 let lastOrders = '';
 let refreshingOrders = false;
 let editingOrder = false;
 const ordersView = byId('orders');
 ordersView.addEventListener('input',() => { editingOrder = true; });
+
+// Mensagens aparecem num aviso no rodapé e somem sozinhas depois de alguns segundos.
+let statusTimer;
+new MutationObserver(() => {
+  clearTimeout(statusTimer);
+  if (status.textContent) statusTimer = setTimeout(() => { status.textContent = ''; },7000);
+}).observe(status,{childList:true,characterData:true,subtree:true});
+
 for (const category of categories) {
-  const label = element('label');
+  const label = element('label',undefined,'pill');
   const checkbox = element('input');
   checkbox.type = 'checkbox';
   checkbox.name = 'category';
   checkbox.value = category;
-  label.append(checkbox, ' ' + category);
+  label.append(checkbox,element('span',category));
   byId('productCategories').append(label);
 }
-const fulfillment = {pending:'Aguardando envio',shipped:'Enviado',delivered:'Entregue'};
 for (const category of categories) productForm.elements.category.append(new Option(category,category));
+
+const fulfillment = {pending:'Aguardando envio',shipped:'Enviado',delivered:'Entregue'};
+const pickupStatus = {pending:'Preparando retirada',shipped:'Pronto para retirada',delivered:'Retirado'};
+const fulfillmentTone = {pending:'accent',shipped:'info',delivered:'ok'};
+const dateFormat = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
 
 function formBusy(form,busy) {
   form.querySelector('button').disabled = busy;
 }
 
 function showSession(signedIn) {
+  byId('auth').hidden = signedIn;
   login.hidden = signedIn;
   byId('dashboard').hidden = !signedIn;
-  byId('logout').hidden = !signedIn;
   if (!signedIn) {
     clearPaymentSetup();
+    clearOverview();
     byId('paymentsTab').hidden = true;
-    if (!byId('paymentsPanel').hidden) byId('ordersTab').click();
+    if (!byId('paymentsPanel').hidden) showSection('overview');
     clearFinance();
-    byId('orders').replaceChildren();
+    ordersView.replaceChildren();
     byId('productList').replaceChildren();
     editor.close();
+    orderDialog.close();
   }
+}
+
+const waitingQuote = order => order.shipping_requested && !order.shipping_method;
+
+function orderBadges(order) {
+  const wrap = element('div',undefined,'badges');
+  if (order.payment_status === 'paid') {
+    const pickup = order.customer.pickupStore;
+    wrap.append(badge((pickup ? pickupStatus : fulfillment)[order.fulfillment],fulfillmentTone[order.fulfillment]));
+  } else {
+    wrap.append(badge(waitingQuote(order) ? 'Aguardando cotação' : 'Aguardando pagamento','warn'));
+  }
+  return wrap;
+}
+
+function orderLabel(order) {
+  return order.order_number ? '#'+order.order_number : 'Pedido';
 }
 
 function orderForm(order,action,fields,label,success) {
@@ -56,7 +91,7 @@ function orderForm(order,action,fields,label,success) {
     wrapper.append(input);
     form.append(wrapper);
   }
-  const submit = element('button',label,'outline');
+  const submit = element('button',label,'btn-secondary');
   form.append(submit);
   form.addEventListener('submit',async event => {
     event.preventDefault();
@@ -98,89 +133,153 @@ function trackingForm(order) {
   const input = Object.assign(element('input'),{
     name:'tracking',required:true,maxLength:13,pattern:'[A-Za-z]{2}[0-9]{9}[A-Za-z]{2}',value:order.tracking_code || ''
   });
-  return orderForm(order,'order-tracking',[['Código de rastreamento',input]],'Salvar rastreio','Código de rastreamento salvo.');
+  const section = element('section');
+  section.append(element('h3','Rastreamento'));
+  if (order.tracking_code) {
+    const tracking = element('a','Rastrear nos Correios · '+order.tracking_code,'btn-ghost');
+    tracking.href = 'https://rastreamento.correios.com.br/app/index.php';
+    tracking.target = '_blank';
+    tracking.rel = 'noopener noreferrer';
+    section.append(tracking);
+  }
+  section.append(orderForm(order,'order-tracking',[['Código de rastreamento',input]],'Salvar rastreio','Código de rastreamento salvo.'));
+  return section;
 }
 
-function renderOrders(orders,more) {
-  const view = byId('orders');
-  const expanded = new Set([...view.querySelectorAll('details[open]')].map(details => details.parentElement.dataset.orderId));
-  lastOrders = JSON.stringify([orders,more]);
-  editingOrder = false;
-  view.replaceChildren();
-  if (!orders.length) view.append(element('p',[...new FormData(orderFilters).values()].some(Boolean) ? 'Nenhum pedido corresponde aos filtros.' : 'Nenhum pedido nesta página.'));
-  for (const order of orders) {
-    const card = element('article',undefined,'panel');
-    card.dataset.orderId = order.id;
-    const heading = element('div',undefined,'toolbar');
-    heading.append(element('strong',order.customer.name),element('strong',money(order.total)));
-    const meta = element('div',undefined,'order-meta');
-    if (order.order_number) meta.append(element('span','Pedido '+order.order_number));
-    const paid = order.payment_status === 'paid';
-    const date = new Date(order.created_at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});
-    const pickup = order.customer.pickupStore;
-    const pickupStatus = {pending:'Preparando retirada',shipped:'Pronto para retirada',delivered:'Retirado'};
-    const waitingQuote = order.shipping_requested && !order.shipping_method;
-    meta.append(element('span',date),element('span',paid?'Pagamento confirmado':waitingQuote?'Aguardando cotação':'Aguardando pagamento'),element('span',(pickup ? pickupStatus : fulfillment)[order.fulfillment]));
-    const details = element('details');
-    details.open = expanded.has(order.id);
-    details.append(element('summary',pickup?'Itens e retirada':'Itens e endereço'));
-    const customer = order.customer;
-    details.append(soldItems(order.items,products),element('p',customer.email+' · '+customer.phone));
-    if (pickup) {
-      details.append(element('p','Retirada grátis · '+pickup));
-    } else {
-      details.append(
-        element('p',waitingQuote?'Frete sob consulta':order.shipping_method?'Correios '+order.shipping_method+' · '+money(order.shipping)+' · '+order.shipping_days+' dia(s) úteis':'Frete '+money(order.shipping)),
-        element('p',[customer.address,customer.number,customer.complement,customer.district,customer.city+' – '+customer.state,customer.cep].filter(Boolean).join(', '))
-      );
-    }
-    card.append(heading,meta,details);
-    if (waitingQuote) card.append(shippingQuoteForm(order));
-    if (paid && !pickup) {
-      if (order.tracking_code) {
-        const tracking = element('a','Rastrear nos Correios · '+order.tracking_code,'outline');
-        tracking.href = 'https://rastreamento.correios.com.br/app/index.php';
-        tracking.target = '_blank';
-        tracking.rel = 'noopener noreferrer';
-        card.append(tracking);
-      }
-      card.append(trackingForm(order));
-    }
-    const actions = element('div',undefined,'admin-tabs');
-    if (paid && order.fulfillment !== 'delivered') {
-      const shipment = order.fulfillment === 'pending';
-      const nextLabel = pickup ? (shipment?'Marcar como pronto para retirada':'Confirmar retirada') : (shipment?'Marcar como enviado':'Marcar como entregue');
-      const update = button(nextLabel,async () => {
-        update.disabled = true;
-        try {
-          await api('fulfillment',{id:order.id,fulfillment:shipment?'shipped':'delivered'});
-          await load();
-          status.textContent = 'Pedido atualizado.';
-        } catch(error) { update.disabled = false; status.textContent = error.message; }
-      });
-      actions.append(update);
-    }
-    if (order.shipping_requested || pickup) {
-      const url = new URL('/pedido?id='+encodeURIComponent(order.id),location.origin);
-      actions.append(button('Copiar link do pedido',async () => {
-        try {
-          await navigator.clipboard.writeText(url.href);
-          status.textContent = 'Link copiado. Envie ao cliente pelo canal de atendimento.';
-        } catch {
-          status.textContent = 'Não foi possível copiar. Abra o link do pedido e copie o endereço.';
-        }
-      }));
-      const link = element('a','Abrir pedido','outline');
-      link.href = url.href;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      actions.append(link);
-    }
-    if (actions.childElementCount) card.append(actions);
-    view.append(card);
+function renderOrderDetail(order) {
+  const view = byId('orderDetail');
+  byId('orderTitle').textContent = orderLabel(order)+' · '+money(order.total);
+  const paid = order.payment_status === 'paid';
+  const pickup = order.customer.pickupStore;
+  const customer = order.customer;
+  const head = element('div',undefined,'badges');
+  head.append(badge(paid ? 'Pagamento confirmado' : waitingQuote(order) ? 'Aguardando cotação' : 'Aguardando pagamento',paid ? 'ok' : 'warn'));
+  if (paid) head.append(badge((pickup ? pickupStatus : fulfillment)[order.fulfillment],fulfillmentTone[order.fulfillment]));
+  head.append(element('span',dateFormat.format(new Date(order.created_at)),'hint'));
+
+  const items = element('section');
+  items.append(element('h3','Itens'),soldItems(order.items,products));
+
+  const client = element('section');
+  client.append(element('h3','Cliente'),element('p',customer.name),element('p',customer.email+' · '+customer.phone));
+
+  const delivery = element('section');
+  delivery.append(element('h3',pickup ? 'Retirada' : 'Entrega'));
+  if (pickup) {
+    delivery.append(element('p','Retirada grátis · '+pickup));
+  } else {
+    delivery.append(
+      element('p',waitingQuote(order)?'Frete sob consulta':order.shipping_method?'Correios '+order.shipping_method+' · '+money(order.shipping)+' · '+order.shipping_days+' dia(s) úteis':'Frete '+money(order.shipping)),
+      element('p',[customer.address,customer.number,customer.complement,customer.district,customer.city+' – '+customer.state,customer.cep].filter(Boolean).join(', '))
+    );
   }
+  view.replaceChildren(head,items,client,delivery);
+  if (waitingQuote(order)) view.append(shippingQuoteForm(order));
+  if (paid && !pickup) view.append(trackingForm(order));
+
+  const actions = element('div',undefined,'actions');
+  if (paid && order.fulfillment !== 'delivered') {
+    const shipment = order.fulfillment === 'pending';
+    const nextLabel = pickup ? (shipment?'Marcar como pronto para retirada':'Confirmar retirada') : (shipment?'Marcar como enviado':'Marcar como entregue');
+    const update = button(nextLabel,async () => {
+      update.disabled = true;
+      try {
+        await api('fulfillment',{id:order.id,fulfillment:shipment?'shipped':'delivered'});
+        await load();
+        status.textContent = 'Pedido atualizado.';
+      } catch(error) { update.disabled = false; status.textContent = error.message; }
+    },'btn');
+    actions.append(update);
+  }
+  if (order.shipping_requested || pickup) {
+    const url = new URL('/pedido?id='+encodeURIComponent(order.id),location.origin);
+    actions.append(button('Copiar link do pedido',async () => {
+      try {
+        await navigator.clipboard.writeText(url.href);
+        status.textContent = 'Link copiado. Envie ao cliente pelo canal de atendimento.';
+      } catch {
+        status.textContent = 'Não foi possível copiar. Abra o link do pedido e copie o endereço.';
+      }
+    },'btn-secondary'));
+    const link = element('a','Abrir pedido ↗','btn-secondary');
+    link.href = url.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    actions.append(link);
+  }
+  if (actions.childElementCount) view.append(actions);
+}
+
+function openOrder(order) {
+  openOrderId = order.id;
+  renderOrderDetail(order);
+  if (!orderDialog.open) orderDialog.showModal();
+}
+orderDialog.addEventListener('close',() => { openOrderId = null; });
+
+// Tabela de pedidos, usada na aba Pedidos e (resumida) nos últimos pedidos do Balanço.
+function ordersTable(list,{compact = false,empty}) {
+  const table = element('table');
+  const head = element('thead');
+  const headRow = element('tr');
+  const columns = compact
+    ? [['Pedido'],['Cliente'],['Situação'],['Total','num']]
+    : [['Pedido'],['Cliente'],['Data','hide-sm'],['Total'],['Situação'],['Entrega','hide-md']];
+  for (const [caption,className] of columns) headRow.append(element('th',caption,className));
+  head.append(headRow);
+  const body = element('tbody');
+  for (const order of list) {
+    const row = element('tr');
+    const open = button(orderLabel(order),() => openOrder(order),'link-button');
+    open.setAttribute('aria-label','Abrir pedido '+(order.order_number ?? '')+' de '+order.customer.name);
+    const number = element('td');
+    number.append(open);
+    const situation = element('td');
+    situation.append(orderBadges(order));
+    if (compact) {
+      row.append(number,element('td',order.customer.name),situation,element('td',money(order.total),'num strong'));
+    } else {
+      const pickup = order.customer.pickupStore;
+      const delivery = pickup ? 'Retirada · '+pickup : order.tracking_code ? order.tracking_code : order.shipping_method ? 'Correios '+order.shipping_method : waitingQuote(order) ? 'Frete sob consulta' : '—';
+      row.append(number,element('td',order.customer.name),element('td',dateFormat.format(new Date(order.created_at)),'hide-sm'),
+        element('td',money(order.total),'strong'),situation,element('td',delivery,'hide-md'));
+    }
+    body.append(row);
+  }
+  if (!list.length) {
+    const row = element('tr',undefined,'empty-row');
+    const cell = element('td',empty);
+    cell.colSpan = columns.length;
+    row.append(cell);
+    body.append(row);
+  }
+  table.append(head,body);
+  return table;
+}
+
+function renderRecent(view,list) {
+  if (!list.length) {
+    view.replaceChildren(element('p','Nenhum pedido ainda. Eles aparecem aqui assim que alguém comprar na loja.','hint'));
+    return;
+  }
+  const wrap = element('div',undefined,'table-wrap');
+  wrap.style.marginTop = '1rem';
+  wrap.append(ordersTable(list,{compact:true,empty:''}));
+  view.replaceChildren(wrap);
+}
+
+function renderOrders(list,more) {
+  lastOrders = JSON.stringify([list,more]);
+  editingOrder = false;
+  const filtered = [...new FormData(orderFilters).values()].some(Boolean);
+  ordersView.replaceChildren(ordersTable(list,{empty:filtered ? 'Nenhum pedido corresponde aos filtros.' : 'Nenhum pedido nesta página.'}));
   byId('prev').hidden = offset === 0;
   byId('next').hidden = !more;
+  if (openOrderId && orderDialog.open) {
+    const fresh = list.find(order => order.id === openOrderId);
+    if (fresh) renderOrderDetail(fresh);
+    else orderDialog.close();
+  }
 }
 
 function edit(product) {
@@ -191,8 +290,12 @@ function edit(product) {
   // form.reset() keeps a hidden input's last value, so clear the id explicitly:
   // otherwise "Novo produto" after "Editar" would overwrite the edited product.
   fields.id.value = product?.id ?? '';
+  const photo = byId('editorPhoto');
+  photo.hidden = !product?.image_url;
+  if (product?.image_url) photo.src = product.image_url;
+  else photo.removeAttribute('src');
   if (product) {
-    for (const field of ['name','category','description']) fields[field].value = product[field];
+    for (const field of ['name','category','description']) fields[field].value = product[field] ?? '';
     fields.sku.value = product.sku ?? '';
     fields.stock_quantity.value = product.stock_quantity ?? '';
     fields.price.value = (product.price/100).toFixed(2);
@@ -201,30 +304,53 @@ function edit(product) {
   editor.showModal();
 }
 
+const normalize = text => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+
 function renderProducts() {
   const filters = new FormData(productFilters);
-  const categories = filters.getAll('category');
+  const selected = filters.getAll('category');
   const visibility = filters.getAll('visibility');
+  const search = normalize(filters.get('q')).trim();
   const shown = products.filter(product =>
-    (!categories.length || categories.includes(product.category)) &&
-    (!visibility.length || visibility.includes(product.active ? 'published' : 'hidden'))
+    (!selected.length || selected.includes(product.category)) &&
+    (!visibility.length || visibility.includes(product.active ? 'published' : 'hidden')) &&
+    (!search || normalize(product.name).includes(search) || normalize(product.sku).includes(search))
   );
-  const view = byId('productList');
-  view.replaceChildren();
-  if (!shown.length) {
-    view.append(element('p',products.length ? 'Nenhum produto corresponde aos filtros.' : 'Cadastre o primeiro produto para montar o catálogo.'));
-  }
+  const published = products.filter(product => product.active).length;
+  byId('productCount').textContent = products.length+' '+(products.length === 1 ? 'produto' : 'produtos')+' · '+published+' na loja. Produtos ocultos não aparecem na loja.';
+  const table = element('table');
+  const head = element('tr');
+  for (const [caption,className] of [['Produto'],['Categoria','hide-sm'],['Valor'],['Estoque','hide-sm'],['Na loja'],['','num']]) head.append(element('th',caption,className));
+  const thead = element('thead');
+  thead.append(head);
+  const body = element('tbody');
   for (const product of shown) {
-    const row = element('article',undefined,'panel toolbar');
-    const info = element('div');
-    info.append(element('strong',product.name),element('div',product.category+' · '+money(product.price)+' · '+(product.active?'Publicado':'Oculto')));
-    const inventory = [];
-    if (product.sku) inventory.push('Código: '+product.sku);
-    if (product.stock_quantity != null) inventory.push('Estoque: '+product.stock_quantity);
-    if (inventory.length) info.append(element('div',inventory.join(' · ')));
-    const actions = element('div',undefined,'admin-tabs');
-    const editProduct = button('Editar',() => edit(product));
-    const remove = button('Excluir produto',async () => {
+    const row = element('tr',undefined,product.active ? undefined : 'muted');
+    const cell = element('td');
+    const info = element('div',undefined,'product-cell');
+    if (product.image_url) {
+      const image = element('img',undefined,'thumb');
+      image.alt = '';
+      image.loading = 'lazy';
+      image.width = image.height = 48;
+      image.addEventListener('error',() => image.replaceWith(element('span',undefined,'thumb')),{once:true});
+      image.src = product.image_url;
+      info.append(image);
+    } else {
+      info.append(element('span',undefined,'thumb'));
+    }
+    const name = element('div');
+    name.append(button(product.name,() => edit(product),'link-button'));
+    if (product.sku) name.append(element('small','Código '+product.sku));
+    info.append(name);
+    cell.append(info);
+    const stock = product.stock_quantity == null ? element('td','—','hide-sm') : product.stock_quantity === 0 ? element('td','Esgotado','hide-sm out') : element('td',String(product.stock_quantity),'hide-sm');
+    const visible = element('td');
+    visible.append(badge(product.active ? 'Publicado' : 'Oculto',product.active ? 'ok' : undefined));
+    const actions = element('td','','num');
+    const wrap = element('div',undefined,'row-actions');
+    const editProduct = button('Editar',() => edit(product),'btn-ghost');
+    const remove = button('Excluir',async () => {
       if (!window.confirm('Excluir '+product.name+' do cadastro e do catálogo?')) return;
       editProduct.disabled = true;
       remove.disabled = true;
@@ -245,15 +371,25 @@ function renderProducts() {
       } catch {
         status.textContent = 'Produto excluído. Atualize a página para recarregar o cadastro.';
       }
-    });
-    actions.append(editProduct,remove);
-    row.append(info,actions);
-    view.append(row);
+    },'btn-ghost btn-danger');
+    wrap.append(editProduct,remove);
+    actions.append(wrap);
+    row.append(cell,element('td',product.category,'hide-sm'),element('td',money(product.price),'strong'),stock,visible,actions);
+    body.append(row);
   }
+  if (!shown.length) {
+    const row = element('tr',undefined,'empty-row');
+    const cell = element('td',products.length ? 'Nenhum produto corresponde aos filtros.' : 'Cadastre o primeiro produto para montar o catálogo.');
+    cell.colSpan = 6;
+    row.append(cell);
+    body.append(row);
+  }
+  table.append(thead,body);
+  byId('productList').replaceChildren(table);
 }
 
 function canRefreshOrders() {
-  return !document.hidden && !byId('dashboard').hidden && !byId('ordersPanel').hidden
+  return !document.hidden && !byId('dashboard').hidden && !byId('ordersPanel').hidden && !orderDialog.open
     && !editingOrder && !ordersView.contains(document.activeElement) && !ordersView.hasAttribute('aria-busy');
 }
 
@@ -280,12 +416,13 @@ async function load({background = false} = {}) {
     byId('paymentsTab').hidden = !result.paymentSetupAllowed;
     if (openPaymentsOnLogin && result.paymentSetupAllowed) {
       openPaymentsOnLogin = false;
-      byId('paymentsTab').click();
+      showSection('payments');
     }
-    if (!result.paymentSetupAllowed && !byId('paymentsPanel').hidden) byId('ordersTab').click();
+    if (!result.paymentSetupAllowed && !byId('paymentsPanel').hidden) showSection('overview');
     products = result.products;
     renderOrders(result.orders,result.more);
     if (!byId('financePanel').hidden) openFinance();
+    if (!byId('overviewPanel').hidden) openOverview(overviewHooks);
     renderProducts();
   } catch(error) {
     if (request !== latestLoad || background) return;
@@ -318,8 +455,39 @@ orderFilters.addEventListener('submit',event => {
   reloadOrders();
 });
 orderFilters.addEventListener('reset',() => setTimeout(reloadOrders,0));
+productFilters.addEventListener('input',renderProducts);
 productFilters.addEventListener('change',renderProducts);
+productFilters.addEventListener('submit',event => event.preventDefault());
 productFilters.addEventListener('reset',() => setTimeout(renderProducts,0));
+
+const overviewHooks = {
+  renderRecent,
+  openPendingShipments() {
+    orderFilters.reset();
+    for (const input of orderFilters.querySelectorAll('input[type=checkbox]')) {
+      input.checked = (input.name === 'payment' && input.value === 'paid') || (input.name === 'delivery' && input.value === 'pending');
+    }
+    showSection('orders');
+    setTimeout(reloadOrders,0);
+  }
+};
+
+function showSection(name) {
+  for (const section of sections) {
+    byId(section+'Panel').hidden = section !== name;
+    if (section === name) byId(section+'Tab').setAttribute('aria-current','page');
+    else byId(section+'Tab').removeAttribute('aria-current');
+  }
+  if (name === 'overview') openOverview(overviewHooks);
+  else clearOverview();
+  if (name === 'finance') openFinance();
+  else clearFinance();
+  if (name === 'payments') openPaymentSetup();
+  else clearPaymentSetup();
+  window.scrollTo(0,0);
+}
+for (const name of sections) byId(name+'Tab').addEventListener('click',() => showSection(name));
+byId('allOrders').addEventListener('click',() => showSection('orders'));
 
 login.addEventListener('submit',async event => {
   event.preventDefault();
@@ -336,18 +504,6 @@ byId('logout').addEventListener('click',async () => {
   try {await api('logout',{});latestLoad++;showSession(false);status.textContent = '';offset = 0; products = [];}
   catch(error) {status.textContent = error.message;}
 });
-for (const name of ['orders','products','finance','payments']) {
-  byId(name+'Tab').addEventListener('click',() => {
-    for (const section of ['orders','products','finance','payments']) {
-      byId(section+'Panel').hidden = section !== name;
-      byId(section+'Tab').setAttribute('aria-pressed',String(section === name));
-    }
-    if (name === 'finance') openFinance();
-    else clearFinance();
-    if (name === 'payments') openPaymentSetup();
-    else clearPaymentSetup();
-  });
-}
 for (const [id,step] of [['prev',-25],['next',25]]) {
   byId(id).addEventListener('click',() => {offset += step;load().catch(() => {});});
 }

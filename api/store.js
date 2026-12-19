@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
 import { correiosRates } from '../lib/correios.js';
 
-const categories = ['Anéis','Brincos','Colares','Pulseiras','Conjuntos'];
+const categories = ['Anéis','Brincos','Colares','Pulseiras','Conjuntos','Relógios'];
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const env = process.env;
 const testCheckout = env.VERCEL_ENV === 'preview' && env.PREVIEW_CHECKOUT_MODE === 'test';

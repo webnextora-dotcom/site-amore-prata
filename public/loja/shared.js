@@ -1,6 +1,6 @@
 export const byId = id => document.getElementById(id);
 export const money = cents => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);
-export const categories = ['Anéis','Brincos','Colares','Pulseiras','Conjuntos'];
+export const categories = ['Anéis','Brincos','Colares','Pulseiras','Conjuntos','Relógios'];
 export function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -60,4 +60,7 @@ export async function api(action, body) {
   const result = await response.json();
   if (!response.ok) throw Object.assign(new Error(result.error),{status:response.status});
   return result;
+}
+export function badge(text, tone) {
+  return element('span', text, 'badge' + (tone ? ' ' + tone : ''));
 }
