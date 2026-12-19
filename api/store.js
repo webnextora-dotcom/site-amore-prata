@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
 import { correiosRates } from '../lib/correios.js';
+import { hdPhotos } from '../lib/hd-photos.js';
 
 const categories = ['Anéis','Brincos','Colares','Pulseiras','Conjuntos','Relógios'];
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
@@ -69,6 +70,13 @@ function db(path, { method = 'GET', data, file, type, prefer = 'return=represent
   }, 'O Supabase está indisponível ou precisa ser configurado.');
 }
 
+// Product photos that were redone with a white background live in /produtos-hd/,
+// named after the original upload. A photo uploaded later keeps its own file.
+function withHdPhoto(product) {
+  const name = /\/product-images\/([a-f\d-]{36})\.\w+$/i.exec(product.image_url || '')?.[1];
+  return name && hdPhotos.has(name) ? {...product,image_url:'/produtos-hd/'+name+'.jpg'} : product;
+}
+
 async function listProducts({publishedOnly = false, photosOnly = false} = {}) {
   const pageSize = 250;
   const products = [];
@@ -93,7 +101,7 @@ async function listProducts({publishedOnly = false, photosOnly = false} = {}) {
       query.set('select','id,name,category,description,image_url,price');
       continue;
     }
-    if (!page.length) return products;
+    if (!page.length) return products.map(withHdPhoto);
     products.push(...page);
   }
 }
@@ -670,6 +678,12 @@ export default async function handler(req,res) {
     if (!body || typeof body !== 'object') fail(400,'Dados inválidos.');
     const result = await route(req,res,req.query.route,body);
     res.statusCode = 200;
+    if (req.query.route === 'catalog' && req.method === 'GET') {
+      // The catalog is the same for every visitor: let Vercel's CDN answer it for a minute,
+      // refreshing in the background, instead of querying the database on every visit.
+      // Stock is checked again at checkout.
+      res.setHeader('Cache-Control','public, max-age=0, s-maxage=60, stale-while-revalidate=600');
+    }
     if (Buffer.isBuffer(result)) {
       res.setHeader('Content-Type','application/pdf');
       res.setHeader('Content-Disposition','inline; filename="DANFE.pdf"');

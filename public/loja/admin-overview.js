@@ -1,4 +1,4 @@
-import {api,byId,element,money} from './shared.js?v=painel-novo';
+import {api,byId,element,money} from './shared.js?v=fotos-rapidas';
 
 // Balanço de vendas: resumo de hoje, semana, mês e ano, com gráficos e os últimos pedidos.
 // Usa o mesmo relatório do histórico de vendas (vendas com pagamento confirmado), agrupado por dia.

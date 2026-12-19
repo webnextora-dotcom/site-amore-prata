@@ -1,4 +1,4 @@
-import {api,button,byId,categories,element,money} from './shared.js?v=promocao';
+import {api,button,byId,categories,element,money,setPhoto} from './shared.js?v=fotos-rapidas';
 
 const soldOut = item => item.stock_quantity === 0;
 const maxUnits = item => item && Number.isInteger(item.stock_quantity) ? Math.min(10,item.stock_quantity) : 10;
@@ -252,13 +252,17 @@ function renderProducts() {
   products.replaceChildren();
   const shown = catalog.filter(item => filter === 'Todos' || item.category === filter);
   if (!shown.length) products.append(element('p','Nenhuma joia disponível nesta categoria.'));
-  for (const item of shown) {
+  for (const [index,item] of shown.entries()) {
     const card = element('article',undefined,'product');
     const image = item.image_url ? element('img') : element('div','Amore Prata','placeholder');
     if (item.image_url) {
-      image.src = item.image_url;
       image.alt = item.name;
-      image.loading = 'lazy';
+      image.width = 400;
+      image.height = 500;
+      // The first row is on screen right away; the rest load as the visitor scrolls.
+      if (index < 4) image.fetchPriority = 'high';
+      else image.loading = 'lazy';
+      setPhoto(image,item.image_url,[256,384,640],'(max-width: 600px) 45vw, 168px');
     }
     if (soldOut(item)) card.classList.add('sold-out');
     const price = priceLine(item);
@@ -302,13 +306,16 @@ function renderProductPage() {
   document.title = item.name+' | Amore Prata';
   if (item.image_url) {
     const photo = element('img',undefined,'product-preview-photo');
-    photo.src = item.image_url;
     photo.alt = item.name;
+    photo.width = 1200;
+    photo.height = 1500;
+    photo.fetchPriority = 'high';
+    setPhoto(photo,item.image_url,[640,960,1280],'(max-width: 760px) 100vw, 58vw');
     const gallery = element('figure',undefined,'product-media');
     const zoomButton = button('Zoom',() => {
       const zoom = byId('productZoomTemplate').content.firstElementChild.cloneNode(true);
       const zoomPhoto = zoom.querySelector('img');
-      zoomPhoto.src = item.image_url;
+      setPhoto(zoomPhoto,item.image_url,[1920]);
       zoomPhoto.alt = item.name;
       zoom.addEventListener('close',() => {
         zoom.remove();
