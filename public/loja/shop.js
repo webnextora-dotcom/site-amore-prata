@@ -1,4 +1,19 @@
-import {api,button,byId,categories,element,money} from './shared.js?v=relogios';
+import {api,button,byId,categories,element,money} from './shared.js?v=promocao';
+
+function priceLine(item,className) {
+  const line = element('p',undefined,className);
+  if (item.compare_at_price > item.price) {
+    line.classList.add('on-sale');
+    const was = element('s',money(item.compare_at_price),'was-price');
+    was.setAttribute('aria-label','De '+money(item.compare_at_price));
+    const now = element('span',money(item.price),'sale-price');
+    now.setAttribute('aria-label','por '+money(item.price));
+    line.append(was,' ',now,' ',element('span','-'+Math.round((1-item.price/item.compare_at_price)*100)+'%','sale-tag'));
+  } else {
+    line.textContent = money(item.price);
+  }
+  return line;
+}
 
 let catalog = [];
 let available = false;
@@ -242,7 +257,7 @@ function renderProducts() {
       image.alt = item.name;
       image.loading = 'lazy';
     }
-    card.append(image,element('p',item.category,'category'),element('h3',item.name),element('p',money(item.price)));
+    card.append(image,element('p',item.category,'category'),element('h3',item.name),priceLine(item));
     const view = element('a','Ver produto','product-details');
     view.href = '/?produto='+encodeURIComponent(item.id);
     view.target = '_blank';
@@ -297,7 +312,7 @@ function renderProductPage() {
   message.hidden = true;
   const preview = byId('productPreview');
   title.before(element('p',item.category,'detail-category'));
-  preview.append(element('p',money(item.price),'detail-price'));
+  preview.append(priceLine(item,'detail-price'));
   if (item.description) preview.append(element('p',item.description,'detail-description'));
   preview.append(button('Adicionar à sacola',() => addToBag(item),'button'));
 }

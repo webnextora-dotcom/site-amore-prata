@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Painel | Amore Prata</title><link rel="stylesheet" href="/loja/admin.css?v=painel-novo"><script type="module" src="/loja/admin.js?v=painel-novo"></script></head>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Painel | Amore Prata</title><link rel="stylesheet" href="/loja/admin.css?v=promocao"><script type="module" src="/loja/admin.js?v=promocao"></script></head>
 <body>
 <p role="status" id="status" class="status toast"></p>
 
@@ -125,7 +125,8 @@
 <input type="hidden" name="id"><label class="wide">Nome<input name="name" maxlength="120" required></label>
 <label>Código do produto<input name="sku" maxlength="48" placeholder="Ex.: AN-001"></label>
 <label>Quantidade em estoque<input type="number" name="stock_quantity" min="0" max="2147483647" step="1"></label>
-<label>Categoria<select name="category" required></select></label><label>Preço (R$)<input type="number" name="price" min=".01" max="999999.99" step=".01" required></label>
+<label>Categoria<select name="category" required></select></label><label>Preço de venda (R$)<input type="number" name="price" min=".01" max="999999.99" step=".01" required></label>
+<label>Preço "de" (R$)<input type="number" name="compare_at_price" min=".01" max="999999.99" step=".01" aria-describedby="compareHint"><span class="field-hint" id="compareHint">Opcional, para promoções. Aparece riscado ao lado do preço de venda.</span></label>
 <label class="wide">Descrição<textarea name="description" maxlength="2000"></textarea></label>
 <div class="wide editor-photo"><img id="editorPhoto" alt="" hidden><label style="flex:1">Foto (JPG, PNG ou WebP, até 3 MB)<input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label></div>
 <label class="wide check"><input type="checkbox" name="active"> Exibir na loja</label>
