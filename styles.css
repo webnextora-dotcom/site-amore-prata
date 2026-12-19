@@ -263,6 +263,7 @@ h2 em { color: var(--rose-deep); }
 .footer-brands .footer-pix { color: #32bcad; font-size: 1.1rem; }
 .footer-brands .footer-hipercard { color: #ff6b7d; }
 .footer-brands .footer-diners { color: #7cc0ee; }
+.footer-brands .footer-correios { color: #ffd400; }
 
 .ticker { position: relative; padding-inline: 0; }
 .ticker-window { overflow: hidden; }
