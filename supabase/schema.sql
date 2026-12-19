@@ -3,7 +3,7 @@ create table public.store_admins (id uuid primary key references auth.users on d
 create table public.products (
   id uuid primary key default gen_random_uuid(),
   name text not null,
-  category text not null check (category in ('Anéis','Brincos','Colares','Pulseiras','Conjuntos')),
+  category text not null check (category in ('Anéis','Brincos','Colares','Pulseiras','Conjuntos','Relógios')),
   sku text check (sku is null or (char_length(sku) between 1 and 48)),
   stock_quantity integer check (stock_quantity >= 0),
   description text not null default '',

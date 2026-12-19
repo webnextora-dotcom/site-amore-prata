@@ -1,4 +1,4 @@
-import {api,button,byId,element,money,soldItems} from './shared.js?v=ampliar-fotos';
+import {api,button,byId,element,money,soldItems} from './shared.js?v=painel-novo';
 
 const form = byId('financeFilters');
 const results = byId('financeResults');
@@ -6,9 +6,14 @@ const status = byId('financeStatus');
 const timeZone = 'America/Sao_Paulo';
 const dateParts = new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'});
 const dates = form.elements;
-const today = dateParts.format(new Date());
-dates.start.value = today.slice(0,8)+'01';
-dates.end.value = today;
+// Por padrão o histórico mostra todas as vendas da loja, desde a primeira.
+const HISTORY_START = '2024-01-01';
+function showAllHistory() {
+  form.elements.grouping.value = 'month';
+  dates.start.value = HISTORY_START;
+  dates.end.value = dateParts.format(new Date());
+}
+showAllHistory();
 let query;
 let request = 0;
 
@@ -21,11 +26,11 @@ function fiscalControls(order) {
   file.accept = 'application/pdf,.pdf';
   file.required = true;
   label.append(file);
-  const save = element('button','Salvar PDF','outline');
-  const message = element('p');
+  const save = element('button','Salvar PDF','btn-secondary btn-small');
+  const message = element('p',undefined,'hint');
   message.setAttribute('role','status');
   upload.append(label,save,message);
-  const print = element('a','Abrir PDF para imprimir');
+  const print = element('a','Abrir PDF para imprimir ↗','btn-ghost');
   print.href = '/api/danfe?'+new URLSearchParams({id:order.id});
   print.target = '_blank';
   print.rel = 'noopener';
@@ -69,47 +74,58 @@ function revenueAmount(cents) {
   return element('strong',money(cents),cents > 0 ? 'finance-income' : undefined);
 }
 
+function metric(label,value,sub) {
+  const card = element('div',undefined,'card');
+  card.append(element('p',label,'metric-label'),element('p',value,'metric-value'));
+  if (sub) card.append(element('p',sub,'metric-sub'));
+  return card;
+}
+
 function render(data,offset) {
-  const gross = element('p');
-  gross.append('Receita bruta ',revenueAmount(data.total),' · '+data.count+' vendas confirmadas');
-  const breakdown = element('p');
-  breakdown.append('Produtos ',revenueAmount(data.total-data.shipping),' · Frete ',revenueAmount(data.shipping));
-  const summary = element('article',undefined,'panel');
+  const summary = element('div',undefined,'grid-4');
+  const average = data.count ? Math.round(data.total/data.count) : 0;
   summary.append(
-    element('h3','Resumo de '+shortDate(query.get('start'))+' a '+shortDate(query.get('end'))),
-    gross,
-    breakdown
+    metric('Receita bruta',money(data.total),shortDate(query.get('start'))+' a '+shortDate(query.get('end'))),
+    metric('Vendas confirmadas',String(data.count),'Ticket médio '+money(average)),
+    metric('Produtos',money(data.total-data.shipping)),
+    metric('Frete',money(data.shipping))
   );
   results.append(summary);
   if (!data.count) {
-    results.append(element('p','Nenhuma venda confirmada neste intervalo.'));
+    results.append(element('p','Nenhuma venda confirmada neste intervalo. Use “Todo o histórico” para ver todas as vendas da loja.','hint'));
     return;
   }
-  const periods = element('details',undefined,'panel');
-  const list = element('ul');
+  const periods = element('details',undefined,'card');
+  periods.open = offset === 0 && data.periods.length <= 12;
+  const list = element('ul',undefined,'period-list');
   for (const period of data.periods) {
-    const row = element('li',periodLabel(period.period,query.get('grouping'))+' · '+period.count+' vendas · ');
-    row.append(revenueAmount(period.total));
+    const row = element('li');
+    row.append(element('span',periodLabel(period.period,query.get('grouping'))+' · '+period.count+' '+(period.count === 1 ? 'venda' : 'vendas')),revenueAmount(period.total));
     list.append(row);
   }
   periods.append(element('summary','Totais por período'),list);
-  results.append(periods,element('h3','Vendas confirmadas'));
+  const heading = element('div',undefined,'card-head');
+  heading.append(element('h2','Vendas confirmadas'),element('span',(offset+1)+'–'+Math.min(offset+25,data.count)+' de '+data.count,'hint'));
+  results.append(periods,heading);
 
   for (const order of data.orders) {
-    const card = element('article',undefined,'panel');
-    const heading = element('div',undefined,'toolbar');
-    heading.append(element('strong',order.customer || 'Pedido '+order.id),revenueAmount(order.total));
+    const card = element('article',undefined,'card sale-card');
+    const head = element('div',undefined,'card-head');
+    head.append(element('strong',order.customer || 'Cliente não informado'),revenueAmount(order.total));
     const date = new Date(order.sale_at).toLocaleString('pt-BR',{timeZone});
-    card.append(heading,element('p',(order.legacy_date?'Data do pedido: ':'Pagamento confirmado em ')+date),
-      element('p','Pedido '+order.id));
+    const meta = element('div',undefined,'sale-meta');
+    meta.append(element('span',(order.legacy_date?'Data do pedido: ':'Pago em ')+date));
+    if (order.shipping) meta.append(element('span','Frete '+money(order.shipping)));
+    meta.append(element('span','Código '+order.id.slice(0,8)));
+    card.append(head,meta);
     if (order.items?.length) card.append(soldItems(order.items));
     card.append(fiscalControls(order));
     results.append(card);
   }
 
-  const pager = element('div',undefined,'admin-tabs');
-  if (offset > 0) pager.append(button('Anterior',() => loadFinance(offset-25)));
-  if (offset+25 < data.count) pager.append(button('Próxima',() => loadFinance(offset+25)));
+  const pager = element('div',undefined,'pager');
+  if (offset > 0) pager.append(button('← Anterior',() => loadFinance(offset-25),'btn-secondary btn-small'));
+  if (offset+25 < data.count) pager.append(button('Próxima →',() => loadFinance(offset+25),'btn-secondary btn-small'));
   results.append(pager);
 }
 
@@ -153,4 +169,9 @@ form.addEventListener('submit',event => {
   }
   query = new URLSearchParams(new FormData(form));
   loadFinance();
+});
+
+byId('financeAll').addEventListener('click',() => {
+  showAllHistory();
+  form.requestSubmit();
 });
