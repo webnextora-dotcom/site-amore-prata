@@ -9,8 +9,7 @@
       {"protocol": "https", "hostname": "^ezdjvfkiqvoxbvxphxyk\\.supabase\\.co$", "pathname": "^/storage/v1/object/public/.*$"}
     ],
     "localPatterns": [
-      {"pathname": "^/produtos-hd/.*$"},
-      {"pathname": "^/fachada-capa\\.jpg$"}
+      {"pathname": "^/produtos-hd/.*$"}
     ]
   },
   "rewrites": [
