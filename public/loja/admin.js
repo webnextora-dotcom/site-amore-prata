@@ -554,7 +554,9 @@ productForm.addEventListener('submit',async event => {
     renderProducts();
     editor.close();
     status.textContent = 'Produto salvo.';
-  } catch(error) {message.textContent = error.message;}
+  } catch(error) {
+    message.textContent = error.status === 401 ? error.message+' Seus dados continuam no formulário: entre em outra aba e salve de novo.' : error.message;
+  }
   finally {formBusy(productForm,false);}
 });
 const passwordSetup = byId('passwordSetup');
