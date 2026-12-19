@@ -449,3 +449,8 @@ h2 em { color: var(--rose-deep); }
 .on-sale .was-price { color: #8a8178; font-size: .85em; font-weight: 400; }
 .on-sale .sale-price { font-weight: 700; }
 .on-sale .sale-tag { padding: .1rem .45rem; border-radius: 999px; background: #1a1a1a; color: #fff; font-size: .72rem; font-weight: 700; letter-spacing: .02em; }
+
+/* Produto esgotado */
+.sold-out img { opacity: .55; filter: grayscale(.4); }
+.sold-out-tag { display: inline-block; width: fit-content; margin: .2rem 0; padding: .2rem .65rem; border-radius: 999px; background: #b42318; color: #fff; font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.button:disabled, .add-to-cart:disabled { cursor: not-allowed; opacity: .5; }

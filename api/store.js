@@ -79,7 +79,7 @@ async function listProducts({publishedOnly = false, photosOnly = false} = {}) {
   });
   if (publishedOnly) {
     query.set('active','eq.true');
-    query.set('select','id,name,category,description,image_url,price,compare_at_price');
+    query.set('select','id,name,category,description,image_url,price,compare_at_price,stock_quantity');
   }
   if (photosOnly) query.set('select','id,name,image_url');
   while (true) {
@@ -89,7 +89,7 @@ async function listProducts({publishedOnly = false, photosOnly = false} = {}) {
       page = await db('/rest/v1/products?'+query);
     } catch (error) {
       // Enquanto a coluna do preço promocional não existir no banco, a loja segue sem ela.
-      if (!publishedOnly || error.status !== 502 || !query.get('select').includes('compare_at_price')) throw error;
+      if (!publishedOnly || error.status !== 502 || query.get('select') === 'id,name,category,description,image_url,price') throw error;
       query.set('select','id,name,category,description,image_url,price');
       continue;
     }
@@ -244,10 +244,12 @@ async function checkoutItems(body) {
   if (!Array.isArray(body.items) || !body.items.length || body.items.length > 30) fail(400,'Confira sua sacola.');
   const ids = [...new Set(body.items.map(item => item?.id))];
   if (ids.length !== body.items.length || ids.some(id => !uuid.test(id))) fail(400,'Confira sua sacola.');
-  const rows = await db('/rest/v1/products?active=eq.true&deleted_at=is.null&select=id,name,price,image_url&id=in.(' + ids.join(',') + ')');
+  const rows = await db('/rest/v1/products?active=eq.true&deleted_at=is.null&select=id,name,price,image_url,stock_quantity&id=in.(' + ids.join(',') + ')');
   const items = body.items.map(({id,quantity}) => {
     const product = rows.find(row => row.id === id);
     if (!product || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) fail(400,'Confira a disponibilidade e as quantidades da sacola.');
+    if (product.stock_quantity === 0) fail(409,product.name+' está esgotado. Remova da sacola para continuar.');
+    if (Number.isInteger(product.stock_quantity) && quantity > product.stock_quantity) fail(409,'Só temos '+product.stock_quantity+' unidade(s) de '+product.name+'. Ajuste a quantidade na sacola.');
     return {description:product.name,price:product.price,quantity,product_id:product.id,image_url:product.image_url};
   });
   return items;

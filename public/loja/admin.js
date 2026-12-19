@@ -343,6 +343,7 @@ function renderProducts() {
     const name = element('div');
     name.append(button(product.name,() => edit(product),'link-button'));
     if (product.sku) name.append(element('small','Código '+product.sku));
+    if (product.stock_quantity === 0) name.append(badge('Esgotado','sold'));
     info.append(name);
     cell.append(info);
     const stock = product.stock_quantity == null ? element('td','—','hide-sm') : product.stock_quantity === 0 ? element('td','Esgotado','hide-sm out') : element('td',String(product.stock_quantity),'hide-sm');
