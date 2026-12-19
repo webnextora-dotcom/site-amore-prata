@@ -1,6 +1,29 @@
 export const byId = id => document.getElementById(id);
 export const money = cents => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);
 export const categories = ['Anéis','Brincos','Colares','Pulseiras','Conjuntos','Relógios'];
+// Serve product photos through Vercel's image optimizer: resized to the size on screen
+// and converted to WebP/AVIF. The widths must be listed in vercel.json under images.sizes.
+export function photoUrl(url, width) {
+  if (!url || !/^(https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/|\/produtos-hd\/)/.test(url)) return url;
+  return '/_vercel/image?url='+encodeURIComponent(url)+'&w='+width+'&q=80';
+}
+// Point an <img> at optimized sizes, falling back to the original file if the optimizer fails.
+export function setPhoto(image, url, widths, sizes) {
+  const optimized = photoUrl(url, widths[widths.length-1]);
+  if (optimized !== url) {
+    image.addEventListener('error',() => {
+      if (image.src.endsWith(url)) return;
+      image.removeAttribute('srcset');
+      image.src = url;
+    },{once:true});
+    if (widths.length > 1) {
+      image.srcset = widths.map(width => photoUrl(url,width)+' '+width+'w').join(', ');
+      image.sizes = sizes;
+    }
+  }
+  image.decoding = 'async';
+  image.src = optimized;
+}
 export function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -22,8 +45,8 @@ function showSoldPhoto(photo,description) {
   heading.append(element('h2',description),close);
   const image = element('img');
   image.alt = description;
-  image.addEventListener('error',() => image.replaceWith(element('p','Não foi possível carregar a foto.')),{once:true});
-  image.src = photo;
+  image.addEventListener('error',() => { if (image.src.endsWith(photo)) image.replaceWith(element('p','Não foi possível carregar a foto.')); });
+  setPhoto(image,photo,[1280]);
   dialog.append(heading,image);
   dialog.addEventListener('close',() => dialog.remove(),{once:true});
   document.body.append(dialog);
@@ -45,8 +68,8 @@ export function soldItems(items,products = []) {
       image.alt = '';
       image.width = image.height = 64;
       image.loading = 'lazy';
-      image.addEventListener('error',() => preview.remove(),{once:true});
-      image.src = photo;
+      image.addEventListener('error',() => { if (image.src.endsWith(photo)) preview.remove(); });
+      setPhoto(image,photo,[256]);
       preview.append(image);
       row.append(preview);
     }

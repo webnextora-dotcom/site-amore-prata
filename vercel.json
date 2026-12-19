@@ -1,6 +1,18 @@
 {
   "buildCommand": "node build.mjs",
   "outputDirectory": "public",
+  "images": {
+    "sizes": [256, 384, 640, 960, 1280, 1920],
+    "formats": ["image/avif", "image/webp"],
+    "minimumCacheTTL": 2678400,
+    "remotePatterns": [
+      {"protocol": "https", "hostname": "^ezdjvfkiqvoxbvxphxyk\\.supabase\\.co$", "pathname": "^/storage/v1/object/public/.*$"}
+    ],
+    "localPatterns": [
+      {"pathname": "^/produtos-hd/.*$"},
+      {"pathname": "^/fachada-capa\\.jpg$"}
+    ]
+  },
   "rewrites": [
     {"source": "/api/infinitepay-setup", "destination": "/api/store?route=infinitepay-setup"},
     {"source": "/api/finance", "destination": "/api/store?route=finance"},
@@ -58,6 +70,10 @@
     }
   ],
   "headers": [
+    {
+      "source": "/produtos-hd/(.*)",
+      "headers": [{"key": "Cache-Control", "value": "public, max-age=2592000, immutable"}]
+    },
     {
       "source": "/(.*)",
       "headers": [

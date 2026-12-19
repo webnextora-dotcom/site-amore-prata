@@ -8,6 +8,13 @@
   <meta name="description" content="Compre anéis, brincos, colares e pulseiras na Amore Prata. Explore a coleção online e visite nossas lojas em Teresina e Caxias.">
   <title>Amore Prata | Joias em Teresina e Caxias</title>
   <link rel="canonical" href="https://amorepratajoias.com.br/">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" href="/api/catalog" as="fetch" crossorigin>
+  <link rel="modulepreload" href="/loja/shop.js?v=fotos-rapidas">
+  <link rel="modulepreload" href="/loja/shared.js?v=fotos-rapidas">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -19,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=esgotados">
+  <link rel="stylesheet" href="styles.css?v=fotos-rapidas">
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -31,7 +38,7 @@
     </div>
   </div>
   <header class="site-header">
-    <a class="brand" href="#inicio" aria-label="Amore Prata, início"><img src="logo.png" alt="Amore Prata" onerror="this.hidden=true; this.nextElementSibling.hidden=false"><span hidden>Amore Prata</span></a>
+    <a class="brand" href="#inicio" aria-label="Amore Prata, início"><img src="logo.png" alt="Amore Prata" width="640" height="202" onerror="this.hidden=true; this.nextElementSibling.hidden=false"><span hidden>Amore Prata</span></a>
     <nav class="desktop-nav" aria-label="Navegação principal"><a href="#essencia">Coleção</a>
       <a href="#presentes">Presentes</a>
       <a href="#institucional">Institucional</a>
@@ -69,7 +76,7 @@
         </div>
       </div>
       <figure class="hero-photo">
-        <img src="fachada-capa.jpg" alt="" width="1672" height="941" fetchpriority="high" decoding="async">
+        <img src="/_vercel/image?url=%2Ffachada-capa.jpg&amp;w=1920&amp;q=75" srcset="/_vercel/image?url=%2Ffachada-capa.jpg&amp;w=960&amp;q=75 960w, /_vercel/image?url=%2Ffachada-capa.jpg&amp;w=1920&amp;q=75 1672w" sizes="100vw" alt="" width="1672" height="941" fetchpriority="high" decoding="async">
       </figure>
     </section>
     <section class="catalog wrap" id="essencia" aria-labelledby="catalog-title">
@@ -223,6 +230,6 @@
 </fieldset>
 <button id="submitOrder" class="button" type="submit" disabled>Continuar com este frete</button></form><p id="cartStatus" role="status"></p></dialog>
   <script src="/script.js?v=rolagem" defer></script>
-  <script type="module" src="/loja/shop.js?v=esgotados"></script>
+  <script type="module" src="/loja/shop.js?v=fotos-rapidas"></script>
 </body>
 </html>

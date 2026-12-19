@@ -1,7 +1,7 @@
 import {clearPaymentSetup,openPaymentSetup} from './admin-payments.js';
-import {clearFinance,openFinance} from './admin-finance.js?v=painel-novo';
+import {clearFinance,openFinance} from './admin-finance.js?v=fotos-rapidas';
 import {clearOverview,openOverview} from './admin-overview.js?v=painel-novo';
-import {api,badge,button,byId,categories,element,money,soldItems} from './shared.js?v=painel-novo';
+import {api,badge,button,byId,categories,element,money,setPhoto,soldItems} from './shared.js?v=fotos-rapidas';
 
 let openPaymentsOnLogin = new URLSearchParams(location.search).get('aba') === 'pagamentos';
 
@@ -292,7 +292,7 @@ function edit(product) {
   fields.id.value = product?.id ?? '';
   const photo = byId('editorPhoto');
   photo.hidden = !product?.image_url;
-  if (product?.image_url) photo.src = product.image_url;
+  if (product?.image_url) setPhoto(photo,product.image_url,[640]);
   else photo.removeAttribute('src');
   if (product) {
     for (const field of ['name','category','description']) fields[field].value = product[field] ?? '';
@@ -334,8 +334,8 @@ function renderProducts() {
       image.alt = '';
       image.loading = 'lazy';
       image.width = image.height = 48;
-      image.addEventListener('error',() => image.replaceWith(element('span',undefined,'thumb')),{once:true});
-      image.src = product.image_url;
+      image.addEventListener('error',() => { if (image.src.endsWith(product.image_url)) image.replaceWith(element('span',undefined,'thumb')); });
+      setPhoto(image,product.image_url,[256]);
       info.append(image);
     } else {
       info.append(element('span',undefined,'thumb'));
@@ -517,6 +517,33 @@ for (const [id,step] of [['prev',-25],['next',25]]) {
   byId(id).addEventListener('click',() => {offset += step;load().catch(() => {});});
 }
 byId('addProduct').addEventListener('click',() => edit());
+// Phone photos can have 12 megapixels. Shrink them to at most 2000 pixels before
+// uploading, so the upload is quick and the store page loads fast.
+async function shrinkPhoto(file) {
+  const readAsDataUrl = blob => new Promise((resolve,reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Não foi possível ler a foto.'));
+    reader.readAsDataURL(blob);
+  });
+  let bitmap;
+  try { bitmap = await createImageBitmap(file,{imageOrientation:'from-image'}); }
+  catch { return readAsDataUrl(file); }
+  const scale = Math.min(1,2000/Math.max(bitmap.width,bitmap.height));
+  if (scale === 1 && file.size <= 1_500_000) {
+    bitmap.close();
+    return readAsDataUrl(file);
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width*scale);
+  canvas.height = Math.round(bitmap.height*scale);
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#fff';
+  context.fillRect(0,0,canvas.width,canvas.height);
+  context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg',0.88);
+}
 productForm.addEventListener('submit',async event => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(productForm));
@@ -541,13 +568,9 @@ productForm.addEventListener('submit',async event => {
   formBusy(productForm,true);
   try {
     if (file.size) {
-      if (file.size > 3_000_000 || !['image/jpeg','image/png','image/webp'].includes(file.type)) throw new Error('Envie uma foto JPG, PNG ou WebP de até 3 MB.');
-      data.image = await new Promise((resolve,reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error('Não foi possível ler a foto.'));
-        reader.readAsDataURL(file);
-      });
+      if (!['image/jpeg','image/png','image/webp'].includes(file.type)) throw new Error('Envie uma foto JPG, PNG ou WebP.');
+      data.image = await shrinkPhoto(file);
+      if (data.image.length > 4_000_000) throw new Error('A foto ficou grande demais. Tente outra foto.');
     }
     const {product} = await api('product',data);
     products = [product,...products.filter(item => item.id !== product.id)];
