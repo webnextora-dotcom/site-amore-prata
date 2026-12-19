@@ -9,6 +9,7 @@ create table public.products (
   description text not null default '',
   image_url text not null default '',
   price integer not null check (price between 1 and 99999999),
+  compare_at_price integer check (compare_at_price is null or (compare_at_price > price and compare_at_price <= 99999999)),
   active boolean not null default false,
   created_at timestamptz not null default now()
 );

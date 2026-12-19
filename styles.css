@@ -443,3 +443,9 @@ h2 em { color: var(--rose-deep); }
 .product-zoom form { position: absolute; z-index: 1; inset: .75rem .75rem auto auto; }
 .product-zoom button { min-height: 44px; padding: .4rem .75rem; border: 1px solid #1a1a1a; border-radius: .3rem; background: #fff; color: #40342b; }
 .cart-feedback { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Preço promocional */
+.on-sale { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .45rem; }
+.on-sale .was-price { color: #8a8178; font-size: .85em; font-weight: 400; }
+.on-sale .sale-price { font-weight: 700; }
+.on-sale .sale-tag { padding: .1rem .45rem; border-radius: 999px; background: #1a1a1a; color: #fff; font-size: .72rem; font-weight: 700; letter-spacing: .02em; }

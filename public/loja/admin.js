@@ -299,6 +299,7 @@ function edit(product) {
     fields.sku.value = product.sku ?? '';
     fields.stock_quantity.value = product.stock_quantity ?? '';
     fields.price.value = (product.price/100).toFixed(2);
+    fields.compare_at_price.value = product.compare_at_price ? (product.compare_at_price/100).toFixed(2) : '';
     fields.active.checked = product.active;
   }
   editor.showModal();
@@ -374,7 +375,14 @@ function renderProducts() {
     },'btn-ghost btn-danger');
     wrap.append(editProduct,remove);
     actions.append(wrap);
-    row.append(cell,element('td',product.category,'hide-sm'),element('td',money(product.price),'strong'),stock,visible,actions);
+    const price = element('td',undefined,'strong');
+    if (product.compare_at_price > product.price) {
+      price.append(element('s',money(product.compare_at_price),'was-price'),' ');
+      price.append(money(product.price),' ',badge('-'+Math.round((1-product.price/product.compare_at_price)*100)+'%','ok'));
+    } else {
+      price.append(money(product.price));
+    }
+    row.append(cell,element('td',product.category,'hide-sm'),price,stock,visible,actions);
     body.append(row);
   }
   if (!shown.length) {
@@ -519,6 +527,12 @@ productForm.addEventListener('submit',async event => {
   data.sku = data.sku.trim();
   if (!data.sku && previous?.sku == null) delete data.sku;
   else if (!data.sku) data.sku = null;
+  if (data.compare_at_price === '' && previous?.compare_at_price == null) delete data.compare_at_price;
+  else data.compare_at_price = data.compare_at_price === '' ? null : Math.round(Number(data.compare_at_price)*100);
+  if (data.compare_at_price != null && data.compare_at_price <= data.price) {
+    byId('editorStatus').textContent = 'O preço "de" precisa ser maior que o preço de venda.';
+    return;
+  }
   if (data.stock_quantity === '' && previous?.stock_quantity == null) delete data.stock_quantity;
   else data.stock_quantity = data.stock_quantity === '' ? null : Number(data.stock_quantity);
   const message = byId('editorStatus');

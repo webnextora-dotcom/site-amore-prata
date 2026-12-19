@@ -42,6 +42,12 @@ async function upstream(url, options, message) {
       if (code === '23505' && issue.message?.includes('products_live_sku_key')) {
         fail(409,'Já existe um produto com esse código. Informe um código diferente.');
       }
+      if (code === 'PGRST204' && /compare_at_price/.test(issue.message ?? '')) {
+        fail(503,'O preço promocional ainda precisa ser habilitado no banco de dados.');
+      }
+      if (code === '23514' && issue.message?.includes('products_compare_at_price_check')) {
+        fail(400,'O preço "de" precisa ser maior que o preço de venda.');
+      }
       if (code === 'PGRST204' && /sku|stock_quantity/.test(issue.message ?? '')) {
         fail(503,'Os campos de código e estoque ainda precisam ser habilitados no banco de dados.');
       }
@@ -73,12 +79,20 @@ async function listProducts({publishedOnly = false, photosOnly = false} = {}) {
   });
   if (publishedOnly) {
     query.set('active','eq.true');
-    query.set('select','id,name,category,description,image_url,price');
+    query.set('select','id,name,category,description,image_url,price,compare_at_price');
   }
   if (photosOnly) query.set('select','id,name,image_url');
   while (true) {
     query.set('offset',String(products.length));
-    const page = await db('/rest/v1/products?'+query);
+    let page;
+    try {
+      page = await db('/rest/v1/products?'+query);
+    } catch (error) {
+      // Enquanto a coluna do preço promocional não existir no banco, a loja segue sem ela.
+      if (!publishedOnly || error.status !== 502 || !query.get('select').includes('compare_at_price')) throw error;
+      query.set('select','id,name,category,description,image_url,price');
+      continue;
+    }
     if (!page.length) return products;
     products.push(...page);
   }
@@ -563,6 +577,15 @@ async function route(req,res,action,body) {
         fail(400,'Informe uma quantidade em estoque inteira e não negativa.');
       }
       data.stock_quantity = body.stock_quantity;
+    }
+    if (body.compare_at_price !== undefined) {
+      if (body.compare_at_price !== null && (!Number.isInteger(body.compare_at_price) || body.compare_at_price > 99999999)) {
+        fail(400,'Confira o preço "de".');
+      }
+      if (body.compare_at_price !== null && body.compare_at_price <= data.price) {
+        fail(400,'O preço "de" precisa ser maior que o preço de venda.');
+      }
+      data.compare_at_price = body.compare_at_price;
     }
     if ('sku' in data || 'stock_quantity' in data) {
       try {
