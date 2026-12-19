@@ -1,5 +1,8 @@
 import {api,button,byId,categories,element,money} from './shared.js?v=promocao';
 
+const soldOut = item => item.stock_quantity === 0;
+const maxUnits = item => item && Number.isInteger(item.stock_quantity) ? Math.min(10,item.stock_quantity) : 10;
+
 function priceLine(item,className) {
   const line = element('p',undefined,className);
   if (item.compare_at_price > item.price) {
@@ -189,7 +192,7 @@ cepInput.addEventListener('input',scheduleShipping);
 cepInput.addEventListener('change',fillAddress);
 
 function selected() {
-  return catalog.filter(item => Number.isInteger(quantities[item.id]) && quantities[item.id] > 0 && quantities[item.id] <= 10);
+  return catalog.filter(item => !soldOut(item) && Number.isInteger(quantities[item.id]) && quantities[item.id] > 0 && quantities[item.id] <= maxUnits(item));
 }
 
 function renderCart() {
@@ -219,7 +222,7 @@ function renderCart() {
 }
 
 function change(id,quantity) {
-  if (quantity) quantities[id] = Math.min(10,quantity);
+  if (quantity) quantities[id] = Math.min(maxUnits(catalog.find(item => item.id === id)),quantity);
   else delete quantities[id];
   try { localStorage.setItem('amore_cart',JSON.stringify(quantities)); } catch {}
   renderCart();
@@ -257,20 +260,29 @@ function renderProducts() {
       image.alt = item.name;
       image.loading = 'lazy';
     }
-    card.append(image,element('p',item.category,'category'),element('h3',item.name),priceLine(item));
+    if (soldOut(item)) card.classList.add('sold-out');
+    const price = priceLine(item);
+    if (soldOut(item)) price.append(' ',element('span','Esgotado','sold-out-tag'));
+    card.append(image,element('p',item.category,'category'),element('h3',item.name),price);
     const view = element('a','Ver produto','product-details');
     view.href = '/?produto='+encodeURIComponent(item.id);
     view.target = '_blank';
     view.rel = 'noopener noreferrer';
     view.setAttribute('aria-label','Ver '+item.name+' em nova aba');
     card.append(view);
-    card.append(button('Adicionar à sacola',() => {
+    const add = button(soldOut(item) ? 'Esgotado' : 'Adicionar à sacola',() => {
       addToBag(item);
-    },'button add-to-cart'));
+    },'button add-to-cart');
+    add.disabled = soldOut(item);
+    card.append(add);
     products.append(card);
   }
 }
 function addToBag(item) {
+  if (soldOut(item)) {
+    byId('bagFeedback').textContent = item.name+' está esgotado.';
+    return;
+  }
   const previous = quantities[item.id] || 0;
   change(item.id,previous + 1);
   byId('bagFeedback').textContent = previous === quantities[item.id]
@@ -312,9 +324,13 @@ function renderProductPage() {
   message.hidden = true;
   const preview = byId('productPreview');
   title.before(element('p',item.category,'detail-category'));
-  preview.append(priceLine(item,'detail-price'));
+  const price = priceLine(item,'detail-price');
+  if (soldOut(item)) price.append(' ',element('span','Esgotado','sold-out-tag'));
+  preview.append(price);
   if (item.description) preview.append(element('p',item.description,'detail-description'));
-  preview.append(button('Adicionar à sacola',() => addToBag(item),'button'));
+  const add = button(soldOut(item) ? 'Esgotado' : 'Adicionar à sacola',() => addToBag(item),'button');
+  add.disabled = soldOut(item);
+  preview.append(add);
 }
 
 byId('bag').addEventListener('click',() => {
