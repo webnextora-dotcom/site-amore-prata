@@ -173,13 +173,58 @@ function pay(path, data, {handle,apiKey}) {
   }, 'A InfinitePay não respondeu. Tente novamente em instantes.');
 }
 
-async function admin(req) {
-  if (!configured()) fail(503, 'Configure o Supabase para acessar o painel.');
-  const token = (req.headers.cookie || '').match(/(?:^|;\s*)amore_session=([^;]+)/)?.[1];
-  if (!token) fail(401,'Entre para acessar o painel.');
+const REFRESH_MAX_AGE = 60*60*24*30;
+const cookie = (req,name) => (req.headers.cookie || '').match(new RegExp('(?:^|;\\s*)'+name+'=([^;]+)'))?.[1];
+
+// Guarda o acesso (vale cerca de 1 hora) e o token de renovação (30 dias), para o painel não pedir login de novo a cada hora.
+function setSessionCookies(res,session) {
+  res.setHeader('Set-Cookie',[
+    'amore_session='+session.access_token+'; HttpOnly; Path=/api; SameSite=Strict; Secure; Max-Age='+session.expires_in,
+    'amore_refresh='+encodeURIComponent(session.refresh_token)+'; HttpOnly; Path=/api; SameSite=Strict; Secure; Max-Age='+REFRESH_MAX_AGE
+  ]);
+}
+
+function clearSessionCookies(res) {
+  res.setHeader('Set-Cookie',[
+    'amore_session=; HttpOnly; Path=/api; SameSite=Strict; Max-Age=0; Secure',
+    'amore_refresh=; HttpOnly; Path=/api; SameSite=Strict; Max-Age=0; Secure'
+  ]);
+}
+
+async function sessionUser(token) {
   const response = await fetch(env.SUPABASE_URL + '/auth/v1/user', {headers:{apikey:supabasePublic(), Authorization:'Bearer ' + token}, signal:AbortSignal.timeout(12000)});
-  if (!response.ok) fail(401,'Sua sessão expirou. Entre novamente.');
-  const user = await response.json();
+  return response.ok ? response.json() : null;
+}
+
+async function refreshSession(refreshToken) {
+  const response = await fetch(env.SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', {
+    method:'POST', headers:{apikey:supabasePublic(),'Content-Type':'application/json'},
+    body:JSON.stringify({refresh_token:refreshToken}), signal:AbortSignal.timeout(12000)
+  });
+  if (!response.ok) return null;
+  const session = await response.json();
+  return session?.access_token && session.refresh_token && session.user ? session : null;
+}
+
+async function admin(req,res) {
+  if (!configured()) fail(503, 'Configure o Supabase para acessar o painel.');
+  const token = cookie(req,'amore_session');
+  const refreshToken = cookie(req,'amore_refresh');
+  if (!token && !refreshToken) fail(401,'Entre para acessar o painel.');
+  let user = token ? await sessionUser(token) : null;
+  if (!user && refreshToken) {
+    let decoded;
+    try { decoded = decodeURIComponent(refreshToken); } catch { decoded = ''; }
+    const session = decoded ? await refreshSession(decoded) : null;
+    if (session) {
+      setSessionCookies(res,session);
+      user = session.user;
+    }
+  }
+  if (!user) {
+    clearSessionCookies(res);
+    fail(401,'Sua sessão expirou. Entre novamente.');
+  }
   const allowed = await db('/rest/v1/store_admins?id=eq.' + encodeURIComponent(user.id) + '&select=id');
   if (!allowed.length) fail(403,'Esta conta não tem acesso à loja.');
   return user;
@@ -406,7 +451,7 @@ async function route(req,res,action,body) {
     return result;
   }
   if (action === 'logout' && req.method === 'POST') {
-    res.setHeader('Set-Cookie','amore_session=; HttpOnly; Path=/api; SameSite=Strict; Max-Age=0; Secure');
+    clearSessionCookies(res);
     return {};
   }
   if (action === 'admin-password' && req.method === 'POST') {
@@ -442,11 +487,11 @@ async function route(req,res,action,body) {
     const session = await response.json();
     const allowed = await db('/rest/v1/store_admins?id=eq.'+encodeURIComponent(session.user.id)+'&select=id');
     if (!allowed.length) fail(403,'Esta conta não tem acesso à loja.');
-    res.setHeader('Set-Cookie','amore_session='+session.access_token+'; HttpOnly; Path=/api; SameSite=Strict; Secure; Max-Age='+session.expires_in);
+    setSessionCookies(res,session);
     return {};
   }
   if (!['dashboard','product','fulfillment','delete-product','shipping-quote','order-tracking','finance','danfe','infinitepay-setup'].includes(action)) fail(404,'Página não encontrada.');
-  const user = await admin(req);
+  const user = await admin(req,res);
   if (action === 'infinitepay-setup') {
     if (!setupOwner(user)) fail(403,'Somente a proprietária pode configurar a conta de recebimento.');
     if (!setupKey() || !env.SITE_URL) fail(503,'O cadastro de recebimento ainda precisa ser habilitado para esta loja.');
