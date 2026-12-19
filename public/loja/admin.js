@@ -188,8 +188,11 @@ function edit(product) {
   const fields = productForm.elements;
   byId('editorTitle').textContent = product ? 'Editar produto' : 'Novo produto';
   byId('editorStatus').textContent = '';
+  // form.reset() keeps a hidden input's last value, so clear the id explicitly:
+  // otherwise "Novo produto" after "Editar" would overwrite the edited product.
+  fields.id.value = product?.id ?? '';
   if (product) {
-    for (const field of ['id','name','category','description']) fields[field].value = product[field];
+    for (const field of ['name','category','description']) fields[field].value = product[field];
     fields.sku.value = product.sku ?? '';
     fields.stock_quantity.value = product.stock_quantity ?? '';
     fields.price.value = (product.price/100).toFixed(2);
