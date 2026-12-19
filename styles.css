@@ -253,6 +253,17 @@ h2 em { color: var(--rose-deep); }
 .footer-payment-label { margin: .85rem 0 .5rem; font: 600 .85rem system-ui, sans-serif; }
 .footer-hipercard { background: #a71930; color: #fff; }
 .footer-diners { color: #125584; }
+/* Payment brands: just the logos on the dark footer, without the white boxes. */
+.footer-brands { gap: .4rem 1.4rem; align-items: center; }
+.footer-brands .footer-badge { min-height: 2rem; padding: 0; border-radius: 0; background: none; font-size: 1rem; }
+.footer-brands .footer-visa { color: #fff; font-size: 1.15rem; font-weight: 800; letter-spacing: .02em; }
+.footer-brands .footer-mastercard { color: #fff; font-size: .8rem; }
+.footer-brands .footer-amex { color: #6cb4ee; font-size: .72rem; }
+.footer-brands .footer-elo { color: #fff; font-size: 1.15rem; font-weight: 800; }
+.footer-brands .footer-pix { color: #32bcad; font-size: 1.1rem; }
+.footer-brands .footer-hipercard { color: #ff6b7d; }
+.footer-brands .footer-diners { color: #7cc0ee; }
+.footer-brands .footer-correios { color: #ffd400; }
 
 .ticker { position: relative; padding-inline: 0; }
 .ticker-window { overflow: hidden; }
