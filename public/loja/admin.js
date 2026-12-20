@@ -1,8 +1,7 @@
 import {clearPaymentSetup,openPaymentSetup} from './admin-payments.js';
 import {clearFinance,openFinance} from './admin-finance.js?v=fotos-rapidas';
 import {clearOverview,openOverview} from './admin-overview.js?v=painel-novo';
-import {api,badge,button,byId,categories,element,money,setPhoto,soldItems} from './shared.js?v=fundo-loja';
-import {removeBackground} from './remove-background.js?v=1';
+import {api,badge,button,byId,categories,element,money,setPhoto,soldItems} from './shared.js?v=fotos-originais';
 
 let openPaymentsOnLogin = new URLSearchParams(location.search).get('aba') === 'pagamentos';
 
@@ -291,8 +290,6 @@ function edit(product) {
   // form.reset() keeps a hidden input's last value, so clear the id explicitly:
   // otherwise "Novo produto" after "Editar" would overwrite the edited product.
   fields.id.value = product?.id ?? '';
-  cutout = null;
-  byId('photoStatus').textContent = '';
   const photo = byId('editorPhoto');
   photo.hidden = !product?.image_url;
   if (product?.image_url) setPhoto(photo,product.image_url,[640]);
@@ -520,34 +517,6 @@ for (const [id,step] of [['prev',-25],['next',25]]) {
   byId(id).addEventListener('click',() => {offset += step;load().catch(() => {});});
 }
 byId('addProduct').addEventListener('click',() => edit());
-// A new photo has its background removed in the browser as soon as it is chosen,
-// so the store shows every product on the site's own background color.
-let cutout = null;
-function prepareCutout() {
-  const file = productForm.elements.image.files[0];
-  const message = byId('photoStatus');
-  const photo = byId('editorPhoto');
-  cutout = null;
-  message.textContent = '';
-  if (!file || !productForm.elements.removeBackground.checked) return;
-  const job = {file,result:null};
-  cutout = job;
-  message.textContent = 'Tirando o fundo da foto… Na primeira vez pode levar até um minuto.';
-  job.promise = removeBackground(file).then(image => {
-    if (cutout !== job) return image;
-    job.result = image;
-    photo.src = image;
-    photo.hidden = false;
-    message.textContent = 'Fundo removido. Confira a prévia ao lado da foto.';
-    return image;
-  },error => {
-    console.error('Background removal failed',error);
-    if (cutout === job) message.textContent = 'Não foi possível tirar o fundo desta foto. Ela será enviada como está.';
-    return null;
-  });
-}
-productForm.elements.image.addEventListener('change',prepareCutout);
-productForm.elements.removeBackground.addEventListener('change',prepareCutout);
 // Phone photos can have 12 megapixels. Shrink them to at most 2000 pixels before
 // uploading, so the upload is quick and the store page loads fast.
 async function shrinkPhoto(file) {
@@ -580,7 +549,6 @@ productForm.addEventListener('submit',async event => {
   const data = Object.fromEntries(new FormData(productForm));
   const file = data.image;
   delete data.image;
-  delete data.removeBackground;
   data.active = productForm.elements.active.checked;
   data.price = Math.round(Number(data.price)*100);
   const previous = products.find(product => product.id === data.id);
@@ -601,10 +569,7 @@ productForm.addEventListener('submit',async event => {
   try {
     if (file.size) {
       if (!['image/jpeg','image/png','image/webp'].includes(file.type)) throw new Error('Envie uma foto JPG, PNG ou WebP.');
-      const job = cutout?.file === file && productForm.elements.removeBackground.checked ? cutout : null;
-      if (job && !job.result) message.textContent = 'Terminando de tirar o fundo da foto…';
-      data.image = (job && await job.promise) || await shrinkPhoto(file);
-      message.textContent = '';
+      data.image = await shrinkPhoto(file);
       if (data.image.length > 4_000_000) throw new Error('A foto ficou grande demais. Tente outra foto.');
     }
     const {product} = await api('product',data);
