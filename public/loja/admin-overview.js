@@ -1,4 +1,4 @@
-import {api,byId,element,money} from './shared.js?v=fotos-rapidas';
+import {api,byId,element,money} from './shared.js?v=fundo-loja';
 
 // Balanço de vendas: resumo de hoje, semana, mês e ano, com gráficos e os últimos pedidos.
 // Usa o mesmo relatório do histórico de vendas (vendas com pagamento confirmado), agrupado por dia.

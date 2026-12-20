@@ -70,11 +70,11 @@ function db(path, { method = 'GET', data, file, type, prefer = 'return=represent
   }, 'O Supabase está indisponível ou precisa ser configurado.');
 }
 
-// Product photos that were redone with a white background live in /produtos-hd/,
+// Product photos that were redone without a background live in /produtos-hd/,
 // named after the original upload. A photo uploaded later keeps its own file.
 function withHdPhoto(product) {
   const name = /\/product-images\/([a-f\d-]{36})\.\w+$/i.exec(product.image_url || '')?.[1];
-  return name && hdPhotos.has(name) ? {...product,image_url:'/produtos-hd/'+name+'.jpg'} : product;
+  return name && hdPhotos.has(name) ? {...product,image_url:'/produtos-hd/'+name+'.webp'} : product;
 }
 
 async function listProducts({publishedOnly = false, photosOnly = false} = {}) {

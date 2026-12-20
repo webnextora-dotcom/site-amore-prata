@@ -1,0 +1,6 @@
+isnet-general-use-uint8.onnx: modelo ISNet (DIS, "general use"), licença Apache 2.0,
+https://github.com/xuebinqin/DIS. Versão ONNX distribuída pelo projeto rembg
+(https://github.com/danielgatis/rembg), quantizada para uint8 com onnxruntime.
+Usado pelo painel (/loja/remove-background.js) para remover o fundo das fotos dos produtos.
+
+../ort/: ONNX Runtime Web 1.31.1 (licença MIT), https://github.com/microsoft/onnxruntime

@@ -1,4 +1,4 @@
-import {api,button,byId,categories,element,money,setPhoto} from './shared.js?v=fotos-rapidas';
+import {api,button,byId,categories,element,money,setPhoto} from './shared.js?v=fundo-loja';
 
 const soldOut = item => item.stock_quantity === 0;
 const maxUnits = item => item && Number.isInteger(item.stock_quantity) ? Math.min(10,item.stock_quantity) : 10;
