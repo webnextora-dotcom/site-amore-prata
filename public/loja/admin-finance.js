@@ -1,4 +1,4 @@
-import {api,button,byId,element,money,soldItems} from './shared.js?v=fundo-loja';
+import {api,button,byId,element,money,soldItems} from './shared.js?v=fotos-originais';
 
 const form = byId('financeFilters');
 const results = byId('financeResults');
