@@ -322,7 +322,7 @@ h2 em { color: var(--rose-deep); }
 @supports (grid-template-rows: subgrid) {
   .product {
     display: grid;
-    grid-row: span 6;
+    grid-row: span 5;
     grid-template-rows: subgrid;
     row-gap: .45rem;
     align-items: start;
