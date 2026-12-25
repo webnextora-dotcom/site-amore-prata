@@ -1,4 +1,4 @@
-import {api,button,byId,categories,element,money,setPhoto} from './shared.js?v=fotos-originais';
+import {api,button,byId,categories,element,money,setPhoto} from './shared.js?v=sem-categoria';
 
 const soldOut = item => item.stock_quantity === 0;
 const maxUnits = item => item && Number.isInteger(item.stock_quantity) ? Math.min(10,item.stock_quantity) : 10;
@@ -267,7 +267,7 @@ function renderProducts() {
     if (soldOut(item)) card.classList.add('sold-out');
     const price = priceLine(item);
     if (soldOut(item)) price.append(' ',element('span','Esgotado','sold-out-tag'));
-    card.append(image,element('p',item.category,'category'),element('h3',item.name),price);
+    card.append(image,element('h3',item.name),price);
     const view = element('a','Ver produto','product-details');
     view.href = '/?produto='+encodeURIComponent(item.id);
     view.target = '_blank';
